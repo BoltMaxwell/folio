@@ -1,0 +1,4 @@
+interface:
+  display_name: "Math Paper Writing"
+  short_description: "Draft rigorous, reader-first mathematics"
+  default_prompt: "Use $math-paper-writing to revise this LaTeX passage in Ilias Bilionis's direct, concise, pedagogical style while preserving sound text and dependency order."

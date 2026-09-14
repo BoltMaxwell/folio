@@ -1,0 +1,24 @@
+node_modules/
+.venv/
+.folio/
+.vinext/
+.next/
+.wrangler/
+dist/
+__pycache__/
+*.pyc
+*.tsbuildinfo
+.DS_Store
+._*
+workspace/history/
+workspace/reviews/
+qa-results/
+workspace/objectives/
+workspace/objectives_monitor.json
+public/readings/
+.env*
+vendor/synctex/synctex
+
+# Private user data in a personal installation
+workspace/
+papers/

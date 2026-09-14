@@ -1,0 +1,55 @@
+// Run only against a disposable, neutral distribution; never a working paper.
+import {createRequire} from 'node:module';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+const require = createRequire(process.env.FOLIO_PLAYWRIGHT_PACKAGE);
+const {chromium} = require('playwright');
+const url = process.env.FOLIO_TEST_URL;
+assert.ok(url, 'Set FOLIO_TEST_URL to a disposable instance.');
+const browser = await chromium.launch({headless: true, channel: 'chrome'});
+const page = await browser.newPage({viewport: {width: 1660, height: 1050}});
+const errors = [];
+page.on('pageerror', error => errors.push(error.message));
+try {
+  const projects = await (await fetch(url + '/latex-api/projects')).json();
+  assert.equal(projects.projects[0].name, 'My Paper', 'Refusing to test a working paper.');
+  await page.goto(url);
+  await page.waitForFunction(() => document.querySelector('.cm-content')?.textContent.includes('Your Document'));
+  await page.waitForFunction(() => Array.from(document.images).some(i => i.src.includes('/build/') && i.complete && i.naturalWidth > 0), null, {timeout: 60000});
+  assert.equal(await page.getByRole('combobox', {name: 'Paper project'}).inputValue(), 'my-paper');
+  assert.equal(await page.locator('.cm-editor').evaluate(e => getComputedStyle(e).fontSize), '14px');
+  assert.equal(await page.locator('html').evaluate(e => getComputedStyle(e).getPropertyValue('--primary').trim()), '#386b39');
+  const source = await page.locator('.source-pane').boundingBox();
+  const pdf = await page.locator('.pdf-pane').boundingBox();
+  assert.ok(source.x + source.width <= pdf.x);
+  const effort = page.getByRole('combobox', {name: 'Codex reasoning effort'});
+  assert.equal(await effort.inputValue(), 'high');
+  await effort.selectOption('ultra');
+  await effort.selectOption('high');
+  await page.getByRole('button', {name: 'ChatGPT connector', exact: true}).click();
+  assert.equal(await page.getByRole('checkbox', {name: 'Allow ChatGPT manuscript access'}).isChecked(), false);
+  await page.getByRole('button', {name: 'Codex', exact: true}).click();
+  await page.getByRole('button', {name: 'Version history', exact: true}).click();
+  await page.locator('.paper-version').first().waitFor();
+  await page.getByRole('button', {name: 'Close project dialog'}).click();
+  await page.getByRole('button', {name: 'New paper', exact: true}).click();
+  await page.getByLabel('Paper name').fill('Second test paper');
+  await page.getByRole('button', {name: 'Create paper', exact: true}).click();
+  await page.waitForURL(u => u.searchParams.has('project'));
+  const second = new URL(page.url()).searchParams.get('project');
+  assert.notEqual(second, 'my-paper');
+  await page.waitForFunction(() => document.querySelector('.cm-content')?.textContent.includes('Your Document'));
+  await page.getByRole('combobox', {name: 'Paper project'}).selectOption('my-paper');
+  await page.waitForURL(u => u.searchParams.get('project') === 'my-paper');
+  await page.waitForFunction(() => document.querySelector('.cm-content')?.textContent.includes('Your Document'));
+  await fs.mkdir('qa-results', {recursive: true});
+  await page.screenshot({path: 'qa-results/portable-desktop.png', fullPage: true});
+  await page.getByRole('button', {name: 'Close assistant'}).click();
+  await page.setViewportSize({width: 390, height: 844});
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.screenshot({path: 'qa-results/portable-mobile.png', fullPage: true});
+  assert.deepEqual(errors, []);
+  console.log('PASS: neutral paper, PDF, theme, effort, disconnected ChatGPT, Git history, project creation/switching, desktop/mobile. No AI requests made.');
+} finally {
+  await browser.close();
+}

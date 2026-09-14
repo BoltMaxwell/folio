@@ -1,0 +1,82 @@
+# Folio
+
+A local LaTeX writing workspace: source on the left, compiled PDF on the right,
+with paper-specific Codex conversations, optional ChatGPT access, figures,
+references, and Git version history. Each copy uses its owner's accounts.
+
+## Start Here
+
+1. Extract the ZIP into a writable folder. Keep the whole `folio` folder together.
+2. Install Node.js 22.13+, Python 3.10+, Git, Tectonic, and Poppler. On macOS with
+   Homebrew: `brew install node python git tectonic poppler`. Install Xcode
+   Command Line Tools with `xcode-select --install` if no C compiler is available.
+   On Linux, use your distribution's tools plus the official Tectonic installer;
+   building the bundled SyncTeX source needs a C compiler and zlib development headers.
+3. Open a terminal in `folio` and run `python3 scripts/setup.py --install`, or
+   double-click **Setup Folio.command** on macOS. This downloads dependencies,
+   primes TeX resources, and tests compilation/navigation on a temporary document.
+4. Double-click **Open Folio.command**, or run
+   `.venv/bin/python launch_latex_studio.py`.
+5. Open <http://127.0.0.1:4338/>. Keep the launcher terminal open; Ctrl-C stops it.
+
+No AI account is needed for the editor or PDF compiler. Set up optional accounts
+using [Personal Connections](PERSONAL_CONNECTIONS.md). macOS is verified; Linux
+uses the same POSIX workflow but has not been tested on every distribution.
+Native Windows is not supported; WSL is not verified.
+
+## Papers and Files
+
+The first paper is **My Paper**, a neutral article under `workspace/manuscript`.
+The toolbar's **New paper** button creates independent papers under `papers/`.
+Each has separate sources, conversations, revisions, and ChatGPT project IDs.
+The starter deliberately contains no research, author details, or proprietary
+journal files. To use a journal template, add its officially supplied class and
+style files to that paper's `manuscript` folder and update `main.tex`.
+
+`folio.json` defines the initial workspace, new-paper directory, and editable
+`.tex`/`.bib` filenames. Change its initial-paper name before the first launch;
+after launch the local `.folio/projects.json` registry holds project names and
+paths. Moving an already-used folder requires updating those absolute registry
+paths while Folio is stopped. Do not copy another person's registry.
+
+The compiler uses cached TeX resources with untrusted mode enabled. New packages
+may require explicitly downloading additional TeX resources outside the editor.
+Compilation errors retain the last successful PDF and do not discard source.
+
+## Accounts, Costs, and Privacy
+
+Folio contains no hosted model service, paid API integration, account login,
+tunnel key, Git remote, or private manuscript. Codex is optional and requires
+your own eligible ChatGPT access. ChatGPT's separate browser conversation can
+access a paper through your own private tunnel; it is not embedded in the editor.
+
+Folio does not purchase credits or call a model API with an API key. Your provider's
+plan limits, tunnel availability, and charges still apply; this package does not
+promise that third-party services are free. Stop setup if a service asks for a
+purchase you do not want. Setup downloads public software and TeX dependencies.
+AI requests share the relevant manuscript context with the selected service.
+
+ChatGPT access starts **off**. When you enable it, requested edits are applied
+automatically with local Git history; stale versions and unsaved drafts are
+protected. Codex proposes edits for acceptance. Keep independent backups.
+Never expose ports 4338 or 4339 publicly, paste credentials into paper text, or
+share your working folder after it contains private content. Generate a clean
+distribution using `python3 scripts/package_clean.py /tmp/folio-share-new`.
+
+## Troubleshooting
+
+- `python3 scripts/setup.py` checks native prerequisites without installing or logging in.
+- Missing dependencies: rerun setup with `--install`. It never removes a workspace.
+- Port in use: choose a different pair, for example
+  `FOLIO_FRONTEND_PORT=4348 FOLIO_API_PORT=4349 .venv/bin/python launch_latex_studio.py`.
+  Give the same `FOLIO_API_PORT` to the ChatGPT connector terminal.
+- Missing tool on PATH: set `FOLIO_TECTONIC`, `FOLIO_PDFTOPPM`, `FOLIO_SYNCTEX`,
+  `FOLIO_NODE`, or `FOLIO_CODEX` to the executable, or use `.folio/tool_paths.json`
+  for compiler tools. Keep machine-specific settings out of Git.
+- Logs are in `.folio/logs`; review and redact them before sharing.
+- A failed compile usually names the missing package or LaTeX error. Source is
+  preserved. `python scripts/check_native.py` tests the native toolchain separately.
+
+The editor theme, source/PDF split, reasoning-effort selector (default High),
+and existing writing tools are included. See [Third-party components](THIRD_PARTY.md)
+for upstream notices. This distribution does not assign a new software license.

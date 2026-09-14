@@ -1,0 +1,18 @@
+{
+  "workspace": "workspace",
+  "papers_directory": "papers",
+  "initial_project": {
+    "id": "my-paper",
+    "name": "My Paper",
+    "journal": "Not specified"
+  },
+  "initial_file": "main.tex",
+  "editable": [
+    "main.tex",
+    "manuscript.tex",
+    "materials_and_methods.tex",
+    "results_body.tex",
+    "references.bib",
+    "methods_references.bib"
+  ]
+}
