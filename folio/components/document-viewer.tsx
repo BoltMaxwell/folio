@@ -11,6 +11,10 @@ import { MANUAL_SOLUTION_EVENT, solutionForObjective } from '@/lib/manual-naviga
 
 type DocumentTab = 'manuscript' | 'manual';
 
+// PDF zoom in percent of the pane width: +/- move by ZOOM_STEP, the box accepts any whole number in [ZOOM_MIN, ZOOM_MAX].
+const ZOOM_STEP = 10, ZOOM_MIN = 10, ZOOM_MAX = 1000;
+export const clampZoom = (value: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, value));
+
 export function DocumentViewer({ build, building, stale, page, onPage, zoom, onZoom, scrollRef, onSelect, target }: {
   build: Build | null; building: boolean; stale: boolean;
   page: number; onPage: (page: number) => void; zoom: number; onZoom: (zoom: number) => void;
@@ -100,9 +104,12 @@ export function DocumentViewer({ build, building, stale, page, onPage, zoom, onZ
           <Button size="icon" variant="ghost" aria-label="Next page" title="Next page" onClick={() => navigate(activePage + 1)} disabled={activePage >= pageCount}><ChevronRight /></Button>
         </div>
         <div className="zoom-tools">
-          <Button size="icon" variant="ghost" aria-label="Zoom out" title="Zoom out" disabled={activeZoom <= 75} onClick={() => setZoom(activeZoom - 25)}><Minus /></Button>
-          <button title="Reset PDF zoom to 100%" aria-label="Reset PDF zoom to 100%" onClick={() => setZoom(100)}>{activeZoom}%</button>
-          <Button size="icon" variant="ghost" aria-label="Zoom in" title="Zoom in" disabled={activeZoom >= 200} onClick={() => setZoom(activeZoom + 25)}><Plus /></Button>
+          <Button size="icon" variant="ghost" aria-label="Zoom out" title="Zoom out" disabled={activeZoom <= ZOOM_MIN} onClick={() => setZoom(clampZoom(activeZoom - ZOOM_STEP))}><Minus /></Button>
+          <input key={`${tab}-${activeZoom}`} aria-label="PDF zoom percent" title="Zoom percent: type a number and press Enter" type="number" min={ZOOM_MIN} max={ZOOM_MAX} step={ZOOM_STEP} defaultValue={activeZoom}
+            onBlur={event => { const next = Math.round(Number(event.target.value)); setZoom(next > 0 ? clampZoom(next) : activeZoom); }}
+            onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); if (event.key === 'Escape') { event.currentTarget.value = String(activeZoom); event.currentTarget.blur(); } }} />
+          <span>%</span>
+          <Button size="icon" variant="ghost" aria-label="Zoom in" title="Zoom in" disabled={activeZoom >= ZOOM_MAX} onClick={() => setZoom(clampZoom(activeZoom + ZOOM_STEP))}><Plus /></Button>
         </div>
         {pdfUrl && <a href={pdfUrl} target="_blank" rel="noreferrer" className="pdf-link" aria-label={tab === 'manual' ? 'Open the solution manual PDF' : 'Open the compiled PDF'} title={tab === 'manual' ? 'Open the solution manual PDF' : 'Open the compiled PDF'}><ArrowUpRight /></a>}
       </div>

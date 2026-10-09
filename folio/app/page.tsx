@@ -7,7 +7,7 @@ import { Braces, Check, FileCode2, FileText, Info,
 import { Button } from '@/components/ui/button';
 import { LatexEditor } from '@/components/latex-editor';
 import { type Build, type Target } from '@/components/latex-pdf';
-import { DocumentViewer } from '@/components/document-viewer';
+import { DocumentViewer, clampZoom } from '@/components/document-viewer';
 import { ObjectivesPane } from '@/components/objectives-pane';
 import { AssistantPane } from '@/components/assistant-pane';
 import { PaperSwitcher } from '@/components/paper-switcher';
@@ -18,7 +18,25 @@ type Source = { path: string; content: string; version: string; projectRevision?
 type Status = { building: boolean; error: string; log: string; latest: Build | null; projectRevision: string; files: string[]; path: string; initialFile: string };
 type Jump = { path: string; line: number; exact?: boolean; stale?: boolean };
 const BACKUP = () => 'folio-portable-source:' + currentProject() + ':';
-const labels: Record<string, string> = { 'main.tex': 'Document setup', 'manuscript.tex': 'Main manuscript',
+// Per-project UI preferences that survive a reload: the file last open in the editor, whether the assistant pane is
+// shown, the PDF zoom, and where the manuscript was scrolled to. The position is a page and a fraction of that page's
+// height rather than a pixel offset, so it still lands on the same passage at another zoom or pane width.
+const PREFS = () => 'folio-prefs:' + currentProject();
+type Position = { page: number; fraction: number };
+type Prefs = { file?: string; assistant?: boolean; zoom?: number; position?: Position };
+const SHEET_INSET = 16; // Pixels between the pane top and a sheet's top when a page is navigated to.
+function positionOf(root: HTMLElement): Position | null {
+  const line = root.getBoundingClientRect().top + SHEET_INSET;
+  const papers = [...root.querySelectorAll<HTMLElement>('[data-page] .pdf-paper')];
+  const paper = papers.find(p => p.getBoundingClientRect().bottom > line) || papers.at(-1);
+  if (!paper || !paper.clientHeight) return null;
+  const page = Number(paper.parentElement?.dataset.page);
+  if (!page) return null;
+  return { page, fraction: Math.max(0, Math.min(1, (line - paper.getBoundingClientRect().top) / paper.clientHeight)) };
+}
+function readPrefs(): Prefs { try { return JSON.parse(localStorage.getItem(PREFS()) || '{}'); } catch { return {}; } }
+function writePrefs(patch: Prefs) { try { localStorage.setItem(PREFS(), JSON.stringify({ ...readPrefs(), ...patch })); } catch { /* Storage unavailable. */ } }
+const labels: Record<string, string> = { 'main.tex': 'Main', 'manuscript.tex': 'Main manuscript',
   'materials_and_methods.tex': 'Materials & methods', 'results_body.tex': 'Results & figures',
   'references.bib': 'Introduction references', 'methods_references.bib': 'Methods references' };
 
@@ -129,6 +147,7 @@ export default function LatexStudio() {
       }
       const previous = state.current;
       state.current = { ...file, saved: file.content, loaded: true };
+      writePrefs({ file: path });
       setSource(file); setLoaded(true); setSaveStatus('Saved'); setError(''); setRecovery(null);
       setSelection({from:0,to:0,text:''});
       try {
@@ -148,12 +167,40 @@ export default function LatexStudio() {
     } catch (err) { setError((err as Error).message); return false; }
     finally { if (token === loading.current) setSwitching(false); }
   }
+  // Restore the saved manuscript position once the first build has laid out its sheets (their aspect ratio is known
+  // before the page images load), then keep the saved position current as the pane scrolls.
+  const positionRestored = useRef(false);
+  const buildId = status?.latest?.id;
+  useEffect(() => {
+    const root = scroll.current;
+    if (!root || !buildId) return;
+    if (!positionRestored.current) {
+      const saved = readPrefs().position;
+      const paper = saved ? root.querySelector<HTMLElement>(`[data-page="${saved.page}"] .pdf-paper`) : null;
+      if (!saved || !paper) positionRestored.current = true; // Nothing saved, or the page no longer exists.
+      else if (paper.clientHeight) { // Otherwise the pane is hidden; try again on the next build.
+        root.scrollTop += paper.getBoundingClientRect().top - root.getBoundingClientRect().top + saved.fraction * paper.clientHeight - SHEET_INSET;
+        positionRestored.current = true;
+      }
+    }
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const remember = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => { const position = positionOf(root); if (position) writePrefs({ position }); }, 250);
+    };
+    root.addEventListener('scroll', remember, { passive: true });
+    return () => { root.removeEventListener('scroll', remember); clearTimeout(timer); };
+  }, [buildId]);
   async function refresh() {
     try { setStatus(await api<Status>('status')); } catch (err) { setError((err as Error).message); }
   }
   useEffect(() => {
     void api<Status>('status').then(current => {
-      setStatus(current); void openFile(current.initialFile);
+      const prefs = readPrefs();
+      setStatus(current);
+      if (typeof prefs.assistant === 'boolean') setAssistantOpen(prefs.assistant);
+      if (typeof prefs.zoom === 'number' && Number.isFinite(prefs.zoom)) setZoom(clampZoom(Math.round(prefs.zoom)));
+      void openFile(prefs.file && current.files.includes(prefs.file) ? prefs.file : current.initialFile);
     }).catch(err => setError((err as Error).message));
     try { setDark(localStorage.getItem('folio-latex-theme-v3') === 'dark'); } catch { /* Default light. */ }
   }, []);
@@ -298,7 +345,7 @@ export default function LatexStudio() {
     if (window.matchMedia('(max-width: 850px)').matches) setObjectivesOpen(false);
   }
   return <main className={`latex-studio ${focus ? 'focus-source' : ''}`}>
-    <header className="studio-header"><div className="wordmark"><span className="logo"><Braces /></span><span>Folio <span className="product">/ LaTeX</span></span></div><PaperSwitcher onSave={save} path={source.path} onReload={()=>openFile(state.current.path)} /><div className="header-actions"><Button variant="ghost" size="icon" aria-label="Document chat" title="Document chat" onClick={()=>{setAssistantOpen(!assistantOpen);setObjectivesOpen(false);}} aria-expanded={assistantOpen}><Sparkles/></Button><Button variant="ghost" size="icon" className="theme-button" aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} onClick={toggleTheme}>{dark ? <Sun /> : <Moon />}</Button><Button className="compile-button" onClick={compile} disabled={!loaded || status?.building || !!recovery}><RefreshCw className={status?.building ? 'spinning' : ''} />{status?.building ? 'Compiling' : 'Recompile'}<kbd>⌘ ↵</kbd></Button><Button variant="outline" className="plan-toggle" aria-controls="objectives-pane" aria-expanded={objectivesOpen} aria-label="Publication objectives" title="Publication objectives" onClick={() => setObjectivesOpen(!objectivesOpen)}><ListChecks /><span>Publication objectives</span></Button></div></header>
+    <header className="studio-header"><div className="wordmark"><span className="logo"><Braces /></span><span>Folio <span className="product">/ LaTeX</span></span></div><PaperSwitcher onSave={save} path={source.path} onReload={()=>openFile(state.current.path)} /><div className="header-actions"><Button variant="ghost" size="icon" aria-label="Document chat" title="Document chat" onClick={()=>{setAssistantOpen(!assistantOpen);writePrefs({ assistant: !assistantOpen });setObjectivesOpen(false);}} aria-expanded={assistantOpen}><Sparkles/></Button><Button variant="ghost" size="icon" className="theme-button" aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} onClick={toggleTheme}>{dark ? <Sun /> : <Moon />}</Button><Button className="compile-button" onClick={compile} disabled={!loaded || status?.building || !!recovery}><RefreshCw className={status?.building ? 'spinning' : ''} />{status?.building ? 'Compiling' : 'Recompile'}<kbd>⌘ ↵</kbd></Button><Button variant="outline" className="plan-toggle" aria-controls="objectives-pane" aria-expanded={objectivesOpen} aria-label="Publication objectives" title="Publication objectives" onClick={() => setObjectivesOpen(!objectivesOpen)}><ListChecks /><span>Publication objectives</span></Button></div></header>
     <nav className="mobile-tabs" aria-label="Workspace pane"><button onClick={() => setMobile('pdf')} aria-pressed={mobile === 'pdf'}><FileText />PDF</button><button onClick={() => setMobile('source')} aria-pressed={mobile === 'source'}><FileCode2 />Source</button></nav>
     <div className={`studio-workbench ${objectivesOpen ? 'plan-open' : ''}`}>
     <div className="latex-workspace" ref={workspace} data-mobile={mobile} style={{ '--split': `${split}%` } as React.CSSProperties}>
@@ -323,9 +370,9 @@ export default function LatexStudio() {
       </section>
       <div className="splitter" role="separator" aria-label="Resize source and PDF panes" aria-orientation="vertical" aria-valuenow={Math.round(split)} aria-valuemin={28} aria-valuemax={68} tabIndex={0} onPointerDown={event => event.currentTarget.setPointerCapture(event.pointerId)} onPointerMove={resize} onKeyDown={event => { if (event.key === 'ArrowLeft') setSplit(Math.max(28, split - 2)); if (event.key === 'ArrowRight') setSplit(Math.min(68, split + 2)); }}><span /></div>
       <DocumentViewer build={status?.latest || null} building={!!status?.building} stale={dirty}
-        page={page} onPage={setPage} zoom={zoom} onZoom={setZoom} scrollRef={scroll} onSelect={fromPdf} target={pdfTarget} />
+        page={page} onPage={setPage} zoom={zoom} onZoom={value => { setZoom(value); writePrefs({ zoom: value }); }} scrollRef={scroll} onSelect={fromPdf} target={pdfTarget} />
     </div><ObjectivesPane open={objectivesOpen} onClose={() => setObjectivesOpen(false)} onSource={openObjectiveSource} onSolution={openObjectiveSolution} />
-    <AssistantPane open={assistantOpen} onClose={()=>setAssistantOpen(false)} path={source.path} document={source.content} selection={selection} onSave={save} onOpen={openFile}
+    <AssistantPane open={assistantOpen} onClose={()=>{setAssistantOpen(false);writePrefs({ assistant: false });}} path={source.path} document={source.content} selection={selection} onSave={save} onOpen={openFile}
       onReplace={job=>{if(recovery||switching)throw Error('Resolve the active save or recovery first.');if(job.path!==state.current.path)throw Error('Open '+job.path+' before applying this edit.');if(job.document!==state.current.content)throw Error('The file changed since this review. Compare and merge the proposed text manually.');const first=state.current.content.indexOf(job.selection);if(first<0||state.current.content.indexOf(job.selection,first+1)!==-1)throw Error('The selected passage is missing or repeated. Apply the edit manually.');edit(state.current.content.slice(0,first)+(job.replacement||'')+state.current.content.slice(first+job.selection.length));}}
       onInsert={text=>{if(recovery||switching||!loaded)throw Error('Resolve the active save or recovery first.');const from=Math.min(selection.from,state.current.content.length),to=Math.min(selection.to,state.current.content.length);edit(state.current.content.slice(0,from)+text+state.current.content.slice(to));}} />
     </div>
