@@ -205,3 +205,32 @@ export function locateSentence(doc: string, sentence: string, start: number): nu
   }
   return best;
 }
+
+// ---------- offsets ----------
+// The editor and JS strings count UTF-16 code units; the refine API (Python) counts code points. Offsets are converted
+// at the API boundary, so an astral character such as U+1D465 (math italic x) counts once on the server.
+
+export function utf16ToCodePoint(text: string, offset: number): number {
+  return Array.from(text.slice(0, Math.max(0, Math.min(offset, text.length)))).length;
+}
+
+export function codePointToUtf16(text: string, offset: number): number {
+  let i = 0;
+  for (let n = 0; n < offset && i < text.length; n++) i += (text.codePointAt(i) ?? 0) > 0xffff ? 2 : 1;
+  return Math.min(i, text.length);
+}
+
+// ---------- apply ----------
+
+export type ApplyRound = {path: string; sentence: string; start: number; results: Partial<Record<string, {sentence: string}>>};
+
+// The document after applying `model`'s sentence from `round` (whose `start` is in code points), or an Error with the
+// message the author sees. Tolerates edits elsewhere in the file (spec 002 §5.5).
+export function applyRefine(content: string, path: string, round: ApplyRound, model: string): string {
+  if (round.path !== path) throw Error('Open ' + round.path + ' before applying this edit.');
+  const at = locateSentence(content, round.sentence, codePointToUtf16(content, round.start));
+  if (at === null) throw Error('The sentence changed since the request; edit it by hand or refine again.');
+  const text = round.results[model]?.sentence;
+  if (!text) throw Error('This model has no finished sentence to apply.');
+  return content.slice(0, at) + text + content.slice(at + round.sentence.length);
+}

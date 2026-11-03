@@ -6,7 +6,7 @@ import {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {LoaderCircle, Sparkles, X} from 'lucide-react';
 import {Button} from '@/components/ui/button';
 import {api, currentProject} from '@/lib/paper-project';
-import {diffTokens, paragraphAround, renderTokens, type Token} from '@/lib/refine';
+import {diffTokens, paragraphAround, renderTokens, utf16ToCodePoint, type Token} from '@/lib/refine';
 
 type Selection = {from: number; to: number; text: string};
 export type RefineResult = {status: 'running' | 'complete' | 'failed' | 'cancelled'; model: string; sentence: string; note: string; warnings: string[]; error: string};
@@ -17,11 +17,14 @@ type Choice = 'sol' | 'opus' | 'both';
 const LABELS = {sol: 'Sol 6.1', opus: 'Opus 5.5'} as const;
 const CHOICES: [Choice, string][] = [['sol', 'Sol'], ['opus', 'Opus'], ['both', 'Both']];
 const MODELS_KEY = () => 'folio-refine-models:' + currentProject();
+const APPLIED_KEY = () => 'folio-refine-applied:' + currentProject();
+type Latest = Round | Record<string, never>;
 
 // One rendered line. It stays on one line while it fits; when the pane is narrower than the sentence it wraps
 // (clamped to three lines with an ellipsis by CSS). The title keeps the full source text.
 function Line({tokens, changed, mark, title, applied}: {tokens: Token[]; changed: boolean[]; mark: 'del' | 'ins'; title: string; applied?: boolean}) {
   const ref = useRef<HTMLDivElement>(null);
+  const content = tokens.map(t => t.key).join('\u0000') + '\u0001' + changed.join();
   const [wrap, setWrap] = useState(false);
   useLayoutEffect(() => {
     const el = ref.current;
@@ -38,7 +41,7 @@ function Line({tokens, changed, mark, title, applied}: {tokens: Token[]; changed
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [tokens]);
+  }, [content]);
   const Mark = mark;
   return <div ref={ref} className={`refine-line${wrap ? ' refine-wrap' : ''}${applied ? ' applied' : ''}`} title={title}>
     {tokens.map((t, i) => {
@@ -58,22 +61,38 @@ export function RefinePanel({path, document, selection, effort, onSave, onApply}
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(''), [notice, setNotice] = useState('');
   const [applied, setApplied] = useState<{id: string; model: string} | null>(null);
+  const [pollError, setPollError] = useState('');
+  // Every request that can replace the round takes a number; a response older than the newest one is dropped, so a slow
+  // poll cannot undo a Cancel or a fresh start.
+  const sequence = useRef(0), failures = useRef(0);
+  function accept(r: Latest, ticket: number) { if (ticket === sequence.current) setRound('id' in r ? r as Round : null); }
+  async function load() { const ticket = ++sequence.current; accept(await api<Latest>('refine/latest'), ticket); }
 
   useEffect(() => {
     try { const saved = localStorage.getItem(MODELS_KEY()); if (saved === 'sol' || saved === 'opus' || saved === 'both') setChoice(saved); } catch { /* Storage unavailable. */ }
-    void api<Round | Record<string, never>>('refine/latest').then(r => setRound('id' in r ? r as Round : null)).catch(e => setError((e as Error).message));
+    try { const mark = JSON.parse(sessionStorage.getItem(APPLIED_KEY()) || 'null'); if (mark && typeof mark.id === 'string' && typeof mark.model === 'string') setApplied(mark); } catch { /* Storage unavailable. */ }
+    void load().catch(e => setError((e as Error).message));
   }, []);
+  function markApplied(mark: {id: string; model: string}) { setApplied(mark); try { sessionStorage.setItem(APPLIED_KEY(), JSON.stringify(mark)); } catch { /* Mark lasts this view. */ } }
   function choose(value: Choice) { setChoice(value); try { localStorage.setItem(MODELS_KEY(), value); } catch { /* Session choice still works. */ } }
 
   const running = !!round && Object.values(round.results).some(r => r?.status === 'running');
   useEffect(() => {
     if (!running) return;
-    const timer = setInterval(() => void api<Round | Record<string, never>>('refine/latest').then(r => setRound('id' in r ? r as Round : null)).catch(() => {}), 1500);
+    failures.current = 0;
+    const timer = setInterval(() => void load().then(() => { failures.current = 0; setPollError(''); }).catch(() => {
+      if (++failures.current >= 3) setPollError('Folio is not responding; the results will update when it is back.');
+    }), 1500);
     return () => clearInterval(timer);
   }, [running, round?.id]);
 
-  // "Regenerate" rewrites the round's original sentence again; a different live selection starts a fresh "Refine".
-  const regenerate = !!round && round.path === path && selection.text === round.sentence;
+  const empty = !selection.text;
+  const lo = Math.min(selection.from, selection.to);
+  // "Regenerate" rewrites the round's original sentence again (from its stored code-point offsets). It applies with no
+  // live selection, or when the selection is that same occurrence; a different selection starts a fresh "Refine". Once
+  // a line was applied the original is gone from the file, so only a fresh Refine makes sense.
+  const regenerate = !!round && round.path === path && applied?.id !== round.id &&
+    (empty || (selection.text === round.sentence && utf16ToCodePoint(document, lo) === round.start));
 
   async function press() {
     setBusy(true); setError(''); setNotice('');
@@ -88,21 +107,24 @@ export function RefinePanel({path, document, selection, effort, onSave, onApply}
         const sentence = document.slice(start, end);
         if (!sentence.trim()) throw Error('Select a sentence to refine.');
         const para = paragraphAround(document, start, end);
-        target = {path, sentence, start, end, paragraph: para.text, paragraph_start: para.start};
+        // The API counts Python code points; the editor counts UTF-16 units.
+        target = {path, sentence, start: utf16ToCodePoint(document, start), end: utf16ToCodePoint(document, end),
+          paragraph: para.text, paragraph_start: utf16ToCodePoint(document, para.start)};
       }
+      const ticket = ++sequence.current;
       const next = await api<Round>('refine/start', {...target, instruction: instruction.trim(), models, effort});
-      setRound(next); setApplied(null);
+      accept(next, ticket);
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   async function cancel() {
     setError('');
-    try { await api('refine/cancel', {}); const r = await api<Round | Record<string, never>>('refine/latest'); setRound('id' in r ? r as Round : null); }
+    try { ++sequence.current; await api('refine/cancel', {}); await load(); }
     catch (e) { setError((e as Error).message); }
   }
   function apply(model: 'sol' | 'opus') {
     if (!round) return;
     setError(''); setNotice('');
-    try { onApply(round, model); setApplied({id: round.id, model}); setNotice(`${LABELS[model]} applied; autosave will retain it.`); }
+    try { onApply(round, model); markApplied({id: round.id, model}); setNotice(`${LABELS[model]} applied; autosave will retain it.`); }
     catch (e) { setError((e as Error).message); }
   }
 
@@ -121,18 +143,17 @@ export function RefinePanel({path, document, selection, effort, onSave, onApply}
     return {old, oldChanged, lines};
   }, [round]);
 
-  const empty = !selection.text;
   return <div className="refine-panel">
     <div className="refine-models" role="group" aria-label="Refine models">
       {CHOICES.map(([value, label]) => <Button key={value} size="sm" variant="outline" aria-pressed={choice === value} onClick={() => choose(value)}>{label}</Button>)}
     </div>
-    <p className="research-context">{empty ? 'Select a sentence in the editor' : `Selected sentence · ${path}`}</p>
+    <p className="research-context">{empty ? (regenerate && round ? `Last refined sentence (Old, below) · ${round.path}` : 'Select a sentence in the editor') : `Selected sentence · ${path}`}</p>
     <textarea aria-label="Refine instruction" value={instruction} onChange={e => setInstruction(e.target.value)} placeholder="How should it change? (optional)" rows={2}/>
     <div className="research-actions">
-      <Button onClick={() => void press()} disabled={empty || busy || running}>{busy ? <LoaderCircle className="spinning"/> : <Sparkles/>}{regenerate ? 'Regenerate' : 'Refine'}</Button>
+      <Button onClick={() => void press()} disabled={(empty && !regenerate) || busy || running}>{busy ? <LoaderCircle className="spinning"/> : <Sparkles/>}{regenerate ? 'Regenerate' : 'Refine'}</Button>
       {running && <Button variant="outline" onClick={() => void cancel()}><X/>Cancel</Button>}
     </div>
-    {error && <div role="alert" className="research-error">{error}</div>}{notice && <p role="status" className="research-notice">{notice}</p>}
+    {error && <div role="alert" className="research-error">{error}</div>}{pollError && <div role="alert" className="research-error">{pollError}</div>}{notice && <p role="status" className="research-notice">{notice}</p>}
     {round && view && <div className="refine-results" aria-label="Refine results">
       <div className="refine-row"><span className="refine-label">Old</span><Line tokens={view.old} changed={view.oldChanged} mark="del" title={round.sentence}/></div>
       {view.lines.map(({name, r, tokens, changed}) => {

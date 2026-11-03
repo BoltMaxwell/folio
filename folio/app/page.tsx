@@ -13,7 +13,7 @@ import { AssistantPane } from '@/components/assistant-pane';
 import { PaperSwitcher } from '@/components/paper-switcher';
 import { Sparkles } from 'lucide-react';
 import { requestObjectiveSolution } from '@/lib/manual-navigation';
-import { locateSentence } from '@/lib/refine';
+import { applyRefine } from '@/lib/refine';
 
 type SourceFile = { path: string; label: string };
 type Source = { path: string; content: string; version: string; projectRevision?: string; files?: SourceFile[] };
@@ -373,7 +373,7 @@ export default function LatexStudio() {
     </div><ObjectivesPane open={objectivesOpen} onClose={() => setObjectivesOpen(false)} onSource={openObjectiveSource} onSolution={openObjectiveSolution} />
     <AssistantPane open={assistantOpen} onClose={()=>{setAssistantOpen(false);writePrefs({ assistant: false });}} path={source.path} document={source.content} selection={selection} onSave={save} onOpen={openFile}
       onReplace={job=>{if(recovery||switching)throw Error('Resolve the active save or recovery first.');if(job.path!==state.current.path)throw Error('Open '+job.path+' before applying this edit.');if(job.document!==state.current.content)throw Error('The file changed since this review. Compare and merge the proposed text manually.');const first=state.current.content.indexOf(job.selection);if(first<0||state.current.content.indexOf(job.selection,first+1)!==-1)throw Error('The selected passage is missing or repeated. Apply the edit manually.');edit(state.current.content.slice(0,first)+(job.replacement||'')+state.current.content.slice(first+job.selection.length));}}
-      onApplyRefine={(round,model)=>{if(recovery||switching||!loaded)throw Error('Resolve the active save or recovery first.');if(round.path!==state.current.path)throw Error('Open '+round.path+' before applying this edit.');const at=locateSentence(state.current.content,round.sentence,round.start);if(at===null)throw Error('The sentence changed since the request; edit it by hand or refine again.');const text=round.results[model as 'sol'|'opus']?.sentence;if(!text)throw Error('This model has no finished sentence to apply.');edit(state.current.content.slice(0,at)+text+state.current.content.slice(at+round.sentence.length));}}
+      onApplyRefine={(round,model)=>{if(recovery||switching||!loaded)throw Error('Resolve the active save or recovery first.');edit(applyRefine(state.current.content,state.current.path,round,model));}}
       onInsert={text=>{if(recovery||switching||!loaded)throw Error('Resolve the active save or recovery first.');const from=Math.min(selection.from,state.current.content.length),to=Math.min(selection.to,state.current.content.length);edit(state.current.content.slice(0,from)+text+state.current.content.slice(to));}} />
     </div>
   </main>;
