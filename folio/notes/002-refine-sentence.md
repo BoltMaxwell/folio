@@ -189,7 +189,12 @@ The frontend sends:
   the model is told what the span is.
 - `instruction`: the box contents, possibly empty.
 - `models`: `["sol"]`, `["opus"]` or both.
-- `path`, `version`, and the selection's start and end offsets, for Apply.
+- `path` and the selection's start, end and paragraph start (code points),
+  for Apply. *(Amended 2026-11-02: no document `version` is sent. The
+  server never reads the file, and Apply uses the tolerant locate of §5.5
+  instead of a version check.)* Leading and trailing whitespace is trimmed
+  from the selection first, so a selection that ends on a newline or
+  starts on a blank line still sits inside its paragraph.
 
 Both models get the same system and user text. The user text contains the
 paragraph, with the sentence marked by sentinel tokens. The rules:
@@ -284,7 +289,10 @@ This replaces the existing `indexOf`-must-be-unique rule for this task
 only. A repeated sentence is fine, because offsets disambiguate it. The
 Refine button saves first, as `submit()` already does with `onSave`. Saving then follows the existing autosave, version check and Git
 snapshot path. After Apply, the results block stays, with the applied line
-marked *(my call)*.
+marked *(my call)*. *(Amended 2026-11-02:)* once one line of a round is
+applied, every Apply in that round is disabled ("Undo (⌘Z) to apply a
+different line"). The original sentence is gone from the file by then, so a
+second Apply would fall to step 2 and could overwrite another occurrence.
 
 ## 6. Constraints (AGENTS.md and Folio conventions)
 
