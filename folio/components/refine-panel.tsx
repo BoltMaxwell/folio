@@ -6,7 +6,7 @@ import {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {LoaderCircle, Sparkles, X} from 'lucide-react';
 import {Button} from '@/components/ui/button';
 import {api, currentProject} from '@/lib/paper-project';
-import {diffTokens, paragraphAround, renderTokens, utf16ToCodePoint, type Token} from '@/lib/refine';
+import {applyState, diffTokens, refineTarget, renderTokens, utf16ToCodePoint, type Token} from '@/lib/refine';
 
 type Selection = {from: number; to: number; text: string};
 export type RefineResult = {status: 'running' | 'complete' | 'failed' | 'cancelled'; model: string; sentence: string; note: string; warnings: string[]; error: string};
@@ -103,13 +103,12 @@ export function RefinePanel({path, document, selection, effort, onSave, onApply}
       if (regenerate && round) {
         target = {path: round.path, sentence: round.sentence, start: round.start, end: round.end, paragraph: round.paragraph, paragraph_start: round.paragraph_start};
       } else {
-        const start = Math.min(selection.from, selection.to), end = Math.max(selection.from, selection.to);
-        const sentence = document.slice(start, end);
-        if (!sentence.trim()) throw Error('Select a sentence to refine.');
-        const para = paragraphAround(document, start, end);
+        // Leading and trailing whitespace (a trailing newline, a blank line before) is dropped from the selection.
+        const t = refineTarget(document, selection.from, selection.to);
+        if (!t) throw Error('Select a sentence to refine.');
         // The API counts Python code points; the editor counts UTF-16 units.
-        target = {path, sentence, start: utf16ToCodePoint(document, start), end: utf16ToCodePoint(document, end),
-          paragraph: para.text, paragraph_start: utf16ToCodePoint(document, para.start)};
+        target = {path, sentence: t.sentence, start: utf16ToCodePoint(document, t.start), end: utf16ToCodePoint(document, t.end),
+          paragraph: t.paragraph, paragraph_start: utf16ToCodePoint(document, t.paragraphStart)};
       }
       const ticket = ++sequence.current;
       const next = await api<Round>('refine/start', {...target, instruction: instruction.trim(), models, effort});
@@ -122,7 +121,7 @@ export function RefinePanel({path, document, selection, effort, onSave, onApply}
     catch (e) { setError((e as Error).message); }
   }
   function apply(model: 'sol' | 'opus') {
-    if (!round) return;
+    if (!round || applyState(applied, round.id, model) !== 'ready') return;
     setError(''); setNotice('');
     try { onApply(round, model); markApplied({id: round.id, model}); setNotice(`${LABELS[model]} applied; autosave will retain it.`); }
     catch (e) { setError((e as Error).message); }
@@ -157,7 +156,7 @@ export function RefinePanel({path, document, selection, effort, onSave, onApply}
     {round && view && <div className="refine-results" aria-label="Refine results">
       <div className="refine-row"><span className="refine-label">Old</span><Line tokens={view.old} changed={view.oldChanged} mark="del" title={round.sentence}/></div>
       {view.lines.map(({name, r, tokens, changed}) => {
-        const isApplied = applied?.id === round.id && applied.model === name;
+        const state = applyState(applied, round.id, name), isApplied = state === 'applied';
         return <div key={name} className="refine-result">
           <div className="refine-row">
             <span className="refine-label">{LABELS[name]}</span>
@@ -165,7 +164,7 @@ export function RefinePanel({path, document, selection, effort, onSave, onApply}
             {r.status === 'cancelled' && <span className="refine-status">Cancelled</span>}
             {r.status === 'failed' && <p className="research-error refine-status">{r.error || 'The model failed.'}</p>}
             {r.status === 'complete' && <><Line tokens={tokens} changed={changed} mark="ins" title={r.sentence} applied={isApplied}/>
-              <Button size="sm" variant={isApplied ? 'ghost' : 'outline'} className="refine-apply" disabled={isApplied} onClick={() => apply(name)} aria-label={`Apply ${LABELS[name]}`}>{isApplied ? 'Applied' : 'Apply'}</Button></>}
+              <Button size="sm" variant={isApplied ? 'ghost' : 'outline'} className="refine-apply" disabled={state !== 'ready'} title={state === 'locked' ? 'Undo (⌘Z) to apply a different line' : undefined} onClick={() => apply(name)} aria-label={`Apply ${LABELS[name]}`}>{isApplied ? 'Applied' : 'Apply'}</Button></>}
           </div>
           {r.status === 'complete' && r.warnings.length > 0 && <ul className="refine-warning">{r.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>}
           {r.status === 'complete' && r.note && <small className="refine-note">{r.note}</small>}

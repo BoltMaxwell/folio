@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {paragraphAround, renderTokens, diffTokens, locateSentence, utf16ToCodePoint, codePointToUtf16, applyRefine, clampPaneWidth} from './refine.ts';
+import {paragraphAround, renderTokens, diffTokens, locateSentence, utf16ToCodePoint, codePointToUtf16, applyRefine, applyState, clampPaneWidth, refineTarget} from './refine.ts';
 
 test('paragraph stops at blank lines', () => {
   const doc = 'A.\n\nB one. B two.\n\nC.'; const i = doc.indexOf('B two');
@@ -73,4 +73,38 @@ test('clampPaneWidth keeps 390 min and 360 for editor+PDF', () => {
   assert.equal(clampPaneWidth(1500, 1200, true), 1176);
   assert.equal(clampPaneWidth(800, 700, false), 390);
   assert.equal(clampPaneWidth(800, 400, true), 376);
+});
+
+test('refineTarget trims whitespace off the selection and keeps it inside its paragraph', () => {
+  const doc = 'Intro.\n\nFirst sentence here. Second one.\n\nNext para.\n';
+  const para = 'First sentence here. Second one.', pstart = doc.indexOf(para);
+  const check = (from: number, to: number, sentence: string) => {
+    const t = refineTarget(doc, from, to)!;
+    assert.equal(t.sentence, sentence); assert.equal(t.paragraph, para); assert.equal(t.paragraphStart, pstart);
+    assert.equal(doc.slice(t.start, t.end), sentence);
+    assert.equal(t.paragraph.slice(t.start - t.paragraphStart, t.end - t.paragraphStart), sentence);
+  };
+  const second = doc.indexOf('Second one.');
+  check(second, second + 'Second one.\n'.length, 'Second one.');            // trailing newline
+  check(pstart - 1, pstart + 'First'.length, 'First');                       // starts on the blank line
+  check(pstart - 2, pstart + para.length + 2, para);                         // paragraph plus blank lines around it
+  check(second + 'Second one.'.length + 1, second, 'Second one.');           // backwards selection
+  check(second, second + 'Second one.'.length, 'Second one.');               // already tight
+  assert.equal(refineTarget(doc, pstart - 2, pstart), null);                 // whitespace only
+  assert.equal(refineTarget(doc, 3, 3), null);                               // empty
+});
+
+test('applyState: after one Apply every Apply in that round locks', () => {
+  const doc = 'Uses the velocity field. Later, the velocity field. ';
+  const round = {id: 'r1', path: 'main.tex', sentence: 'the velocity field', start: 5,
+    results: {sol: {sentence: 'the flow field'}, opus: {sentence: 'the speed field'}}};
+  assert.equal(applyState(null, 'r1', 'sol'), 'ready');
+  const after = applyRefine(doc, 'main.tex', round, 'sol');
+  assert.equal(after, 'Uses the flow field. Later, the velocity field. ');
+  const mark = {id: 'r1', model: 'sol'};
+  assert.equal(applyState(mark, 'r1', 'sol'), 'applied');
+  assert.equal(applyState(mark, 'r1', 'opus'), 'locked');
+  // What the lock prevents: a second Apply would rewrite the other occurrence and report success.
+  assert.equal(applyRefine(after, 'main.tex', round, 'opus'), 'Uses the flow field. Later, the speed field. ');
+  assert.equal(applyState(mark, 'r2', 'opus'), 'ready');                     // a new round is free again
 });

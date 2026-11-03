@@ -29,6 +29,21 @@ export function paragraphAround(doc: string, from: number, to: number): {text: s
   return {text: raw.trim(), start: starts[a] + lead};
 }
 
+// The text to refine for an editor selection [from, to) (UTF-16): the selection shrunk past leading and trailing
+// whitespace, plus its paragraph, so that paragraph.slice(start - paragraphStart, end - paragraphStart) === sentence.
+// A selection that ends on a newline or starts on a blank line would otherwise fall outside the trimmed paragraph.
+// Null when nothing but whitespace is selected.
+export function refineTarget(doc: string, from: number, to: number):
+    {sentence: string; start: number; end: number; paragraph: string; paragraphStart: number} | null {
+  let start = Math.max(0, Math.min(from, to, doc.length));
+  let end = Math.max(start, Math.min(Math.max(from, to), doc.length));
+  while (start < end && /\s/.test(doc[start])) start++;
+  while (end > start && /\s/.test(doc[end - 1])) end--;
+  if (start === end) return null;
+  const para = paragraphAround(doc, start, end);
+  return {sentence: doc.slice(start, end), start, end, paragraph: para.text, paragraphStart: para.start};
+}
+
 // ---------- rendering ----------
 
 function esc(s: string): string {
@@ -204,6 +219,14 @@ export function locateSentence(doc: string, sentence: string, start: number): nu
     if (best === null || Math.abs(i - start) < Math.abs(best - start)) best = i;
   }
   return best;
+}
+
+// The Apply button of `model` in round `roundId`. Once any line of a round is applied the original sentence is gone from
+// the file, so every Apply in that round locks (a second Apply would search for the original and could overwrite a
+// different occurrence of it); the applied line stays marked. Undo restores the original.
+export function applyState(applied: {id: string; model: string} | null, roundId: string, model: string): 'applied' | 'locked' | 'ready' {
+  if (applied?.id !== roundId) return 'ready';
+  return applied.model === model ? 'applied' : 'locked';
 }
 
 // ---------- offsets ----------

@@ -331,16 +331,26 @@ export default function LatexStudio() {
   }, [assistantOpen, objectivesOpen]);
   const paneAvailable = paneView.overlay ? paneView.viewport : paneView.parent;
   const paneWidth = paneAvailable ? clampPaneWidth((paneView.overlay ? paneStored.overlay : paneStored.docked) ?? (paneView.overlay ? 400 : PANE_MIN), paneAvailable, paneView.overlay) : undefined;
+  const paneMax = paneAvailable ? clampPaneWidth(Infinity, paneAvailable, paneView.overlay) : undefined;
+  // Keyboard resize of the pane grip (ArrowLeft widens, ArrowRight narrows), like the source/PDF splitter.
+  function nudgePane(delta: number) {
+    if (!paneAvailable || paneWidth === undefined) return;
+    const next = clampPaneWidth(paneWidth + delta, paneAvailable, paneView.overlay);
+    setPaneStored(p => paneView.overlay ? { ...p, overlay: next } : { ...p, docked: next });
+    writePrefs(paneView.overlay ? { paneOverlayWidth: next } : { paneWidth: next });
+  }
   function startPaneResize(event: React.PointerEvent<HTMLDivElement>) {
-    const grip = event.currentTarget, parent = workspace.current?.parentElement;
-    if (!parent || event.button > 0) return;
+    const grip = event.currentTarget, parent = workspace.current?.parentElement, pane = grip.parentElement;
+    if (!parent || !pane || event.button > 0) return;
     event.preventDefault(); paneDrag.current?.();
     grip.setPointerCapture(event.pointerId);
     const overlay = window.matchMedia('(max-width:1400px)').matches;
+    // The pane's right edge stays put while it is resized, so the width is that edge less the cursor in both modes.
+    const right = pane.getBoundingClientRect().right;
     let latest: number | undefined;
     const move = (e: PointerEvent) => {
       const available = overlay ? window.innerWidth : parent.clientWidth;
-      const raw = overlay ? window.innerWidth - e.clientX : parent.getBoundingClientRect().right - 12 - e.clientX;
+      const raw = right - e.clientX;
       latest = clampPaneWidth(raw, available, overlay);
       setPaneStored(p => overlay ? { ...p, overlay: latest } : { ...p, docked: latest });
     };
@@ -405,7 +415,7 @@ export default function LatexStudio() {
       <DocumentViewer build={status?.latest || null} building={!!status?.building} stale={dirty}
         page={page} onPage={setPage} zoom={zoom} onZoom={value => { setZoom(value); writePrefs({ zoom: value }); }} scrollRef={scroll} onSelect={fromPdf} target={pdfTarget} />
     </div><ObjectivesPane open={objectivesOpen} onClose={() => setObjectivesOpen(false)} onSource={openObjectiveSource} onSolution={openObjectiveSolution} />
-    <AssistantPane paneWidth={paneWidth} onResizeStart={startPaneResize} open={assistantOpen} onClose={()=>{setAssistantOpen(false);writePrefs({ assistant: false });}} path={source.path} document={source.content} selection={selection} onSave={save} onOpen={openFile}
+    <AssistantPane paneWidth={paneWidth} paneMax={paneMax} onResizeStart={startPaneResize} onResizeKey={nudgePane} open={assistantOpen} onClose={()=>{setAssistantOpen(false);writePrefs({ assistant: false });}} path={source.path} document={source.content} selection={selection} onSave={save} onOpen={openFile}
       onReplace={job=>{if(recovery||switching)throw Error('Resolve the active save or recovery first.');if(job.path!==state.current.path)throw Error('Open '+job.path+' before applying this edit.');if(job.document!==state.current.content)throw Error('The file changed since this review. Compare and merge the proposed text manually.');const first=state.current.content.indexOf(job.selection);if(first<0||state.current.content.indexOf(job.selection,first+1)!==-1)throw Error('The selected passage is missing or repeated. Apply the edit manually.');edit(state.current.content.slice(0,first)+(job.replacement||'')+state.current.content.slice(first+job.selection.length));}}
       onApplyRefine={(round,model)=>{if(recovery||switching||!loaded)throw Error('Resolve the active save or recovery first.');edit(applyRefine(state.current.content,state.current.path,round,model));}}
       onInsert={text=>{if(recovery||switching||!loaded)throw Error('Resolve the active save or recovery first.');const from=Math.min(selection.from,state.current.content.length),to=Math.min(selection.to,state.current.content.length);edit(state.current.content.slice(0,from)+text+state.current.content.slice(to));}} />
