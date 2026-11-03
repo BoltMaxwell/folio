@@ -29,7 +29,8 @@ are not certified by these local checks.
 After setup, from this folder:
 
 ```sh
-.venv/bin/python -m unittest test_package test_paper_projects test_assistant test_connector test_latex_server test_objectives test_objectives_http
+.venv/bin/python -m unittest test_package test_paper_projects test_assistant test_connector test_latex_server test_objectives test_objectives_http test_refine
+node --test lib/refine.test.ts
 .venv/bin/python scripts/check_native.py
 npm run typecheck
 npm run build

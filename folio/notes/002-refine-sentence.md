@@ -1,8 +1,8 @@
 # Design: "Refine sentence" in the Review tab, with Sol and Opus
 
-Written 2026-11-02 from a brainstorming session with the author. Not yet
-implemented. Calls marked *(my call)* were made by Claude, not the author;
-everything else is what the author asked for.
+Written 2026-11-02 from a brainstorming session with the author.
+Status: Implemented 2026-11-02, see note 003. Calls marked *(my call)* were
+made by Claude, not the author; everything else is what the author asked for.
 
 ## 1. Intent
 

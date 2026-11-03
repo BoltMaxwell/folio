@@ -49,6 +49,24 @@ The compiler uses cached TeX resources with untrusted mode enabled. New packages
 may require explicitly downloading additional TeX resources outside the editor.
 Compilation errors retain the last successful PDF and do not discard source.
 
+## Refine sentence
+
+In the **Review** tab, pick the **Refine sentence** task, select a sentence in the
+source, and click **Refine**. Folio sends the whole paragraph as context, with your sentence
+marked, and asks for a rewrite of only that sentence. The Sol/Opus/Both toggle
+picks the model: Sol runs through the `codex` CLI and Opus through the `claude`
+CLI, each using the model ids in `folio.json` under `refine_models`. Both CLIs
+must be signed in with your own account; `OPENAI_API_KEY`, `CODEX_API_KEY` and
+`ANTHROPIC_API_KEY` are removed from their environment, so an API key in your
+shell is never used. A run is stopped after 300 seconds.
+
+The pane shows the old sentence and each model's version, word-diffed. A meaning
+guard compares the two and warns when cite keys, labels, numbers or maths
+changed; it only warns and never blocks. Nothing is written to the paper until
+you click **Apply** on a version. Only the latest round is kept, in
+`reviews/refine-latest.json` in the paper's `reviews` folder. The pane can be
+dragged wider; the width is remembered per paper.
+
 ## Accounts, Costs, and Privacy
 
 Folio contains no hosted model service, paid API integration, account login,
