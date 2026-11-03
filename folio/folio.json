@@ -14,5 +14,9 @@
     "results_body.tex",
     "references.bib",
     "methods_references.bib"
-  ]
+  ],
+  "refine_models": {
+    "sol": "gpt-6.1-sol",
+    "opus": "claude-opus-5-5"
+  }
 }
