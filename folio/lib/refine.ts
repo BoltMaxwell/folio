@@ -142,8 +142,8 @@ export function renderTokens(src: string): Token[] {
           run(body, st ? [...styles, st] : styles);
           i = e < 0 ? s.length : e; continue;
         }
-        // bare macro: muted monospace
-        add('', styles, `<span class="tex-macro" style="font-family:monospace;opacity:.6">${esc('\\' + m[0])}</span>`, '\\' + m[0]);
+        // bare macro: muted monospace (styled by .tex-macro in app/research.css)
+        add('', styles, `<span class="tex-macro">${esc('\\' + m[0])}</span>`, '\\' + m[0]);
         i = j;
         continue;
       }

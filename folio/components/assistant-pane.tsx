@@ -1,10 +1,11 @@
 'use client';
-import { paperFetch, projectUrl, currentProject } from '@/lib/paper-project';
+import { api, projectUrl, currentProject } from '@/lib/paper-project';
 
 import {useEffect, useState} from 'react';
 import {ArrowUp, Check, ExternalLink, FileImage, Library, LoaderCircle, Sparkles, Upload, X} from 'lucide-react';
 import {Button} from '@/components/ui/button';
 import {DocumentChat} from '@/components/document-chat';
+import {RefinePanel, type Round} from '@/components/refine-panel';
 
 type Job = {id:string;mode:string;path:string;document:string;selection:string;instruction:string;status:string;created:number;response?:string;replacement?:string;error?:string};
 type Figure = {path:string;bytes:number};
@@ -16,21 +17,17 @@ const prompts: Record<string,string> = {
  literature:'Check the claims against primary literature. Read relevant sources and link support, contradictions and missing citations. Never invent references.',
  figure:'Inspect the selected figure for units, scientific clarity, legibility and journal formatting. Propose a caption and concrete improvements.',
 };
-async function api<T>(path:string, body?:unknown):Promise<T>{
- const r=await paperFetch('/latex-api/'+path, body===undefined?{cache:'no-store'}:{method:'POST',headers:{'Content-Type':'application/json','X-Folio-Write':'1'},body:JSON.stringify(body)});
- const value:unknown=await r.json();if(!r.ok)throw Error(value&&typeof value==='object'&&'error' in value?String(value.error):'Request failed');return value as T;
-}
 function linkedText(text:string){return text.split(/(https?:\/\/[^\s<>]+)/g).map((part,i)=>/^https?:/.test(part)?<a key={i} href={part.replace(/[).,]+$/,'')} target="_blank" rel="noopener noreferrer">{part}</a>:part);}
 function tex(text:string){return text.replace(/[\\{}%&#_$]/g,c=>({'\\':'\\textbackslash{}','{':'\\{','}':'\\}','%':'\\%','&':'\\&','#':'\\#','_':'\\_','$':'\\$'}[c]||c));}
 
-export function AssistantPane({open,onClose,path,document,selection,onSave,onReplace,onInsert,onOpen}: {
+export function AssistantPane({open,onClose,path,document,selection,onSave,onReplace,onInsert,onOpen,onApplyRefine}: {
  open:boolean;onClose:()=>void;path:string;document:string;selection:Selection;onSave:()=>Promise<boolean>;
- onReplace:(job:Job)=>void;onInsert:(text:string)=>void;onOpen:(path:string)=>Promise<boolean>;
+ onReplace:(job:Job)=>void;onInsert:(text:string)=>void;onOpen:(path:string)=>Promise<boolean>;onApplyRefine:(round:Round,model:string)=>void;
 }){
  const [effort,setEffort]=useState('high');
  useEffect(()=>{try{const saved=localStorage.getItem('folio-effort:'+currentProject());if(saved&&['low','medium','high','xhigh','ultra'].includes(saved))setEffort(saved);}catch{}},[]);
  function chooseEffort(value:string){setEffort(value);try{localStorage.setItem('folio-effort:'+currentProject(),value);}catch{}}
- const [tab,setTab]=useState('chat'),[mode,setMode]=useState('review'),[instruction,setInstruction]=useState('');
+ const [tab,setTab]=useState('chat'),[mode,setMode]=useState('refine'),[instruction,setInstruction]=useState('');
  const [account,setAccount]=useState('Checking your login'),[connected,setConnected]=useState(false);
  const [jobs,setJobs]=useState<Job[]>([]),[selected,setSelected]=useState<string|null>(null),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const [busy,setBusy]=useState(false),[proposal,setProposal]=useState(false),[packet,setPacket]=useState('');
@@ -51,7 +48,7 @@ export function AssistantPane({open,onClose,path,document,selection,onSave,onRep
  <div className="research-content">
  {error&&<div role="alert" className="research-error">{error}</div>}{notice&&<p role="status" className="research-notice">{notice}</p>}
  {tab==='chat'&&<DocumentChat effort={effort} jobs={jobs} connected={connected} path={path} document={document} selection={selection.text} onSave={onSave} onReplace={onReplace} refresh={refresh}/>}
- {tab==='assistant'&&<><p className="account-status">{connected?<Check/>:<LockIcon/>}{account}</p><label>Task<select value={mode} onChange={e=>setMode(e.target.value)}><option value="review">Review section</option><option value="edit">Edit & polish</option><option value="rate">Rate section</option><option value="literature">Check literature</option><option value="figure">Review figure</option></select></label><p className="research-context">{selection.text?`${selection.text.trim().split(/\s+/).length} selected words`:'Entire current file'} · {path}</p>
+ {tab==='assistant'&&<><p className="account-status">{connected?<Check/>:<LockIcon/>}{account}</p><label>Task<select value={mode} onChange={e=>setMode(e.target.value)}><option value="refine">Refine sentence</option><option value="review">Review section</option><option value="edit">Edit & polish</option><option value="rate">Rate section</option><option value="literature">Check literature</option><option value="figure">Review figure</option></select></label>{mode==='refine'?<RefinePanel path={path} document={document} selection={selection} effort={effort} onSave={onSave} onApply={onApplyRefine}/>:<><p className="research-context">{selection.text?`${selection.text.trim().split(/\s+/).length} selected words`:'Entire current file'} · {path}</p>
  <textarea aria-label="Review instruction" value={instruction} onChange={e=>setInstruction(e.target.value)} placeholder={prompts[mode]} rows={4}/>
  {mode==='figure'&&<label>Figure<select value={figure} onChange={e=>setFigure(e.target.value)}><option value="">Select a figure</option>{figures.map(f=><option key={f.path}>{f.path}</option>)}</select></label>}
  <div className="research-actions"><Button onClick={()=>void submit()} disabled={busy||!connected||jobs.some(j=>j.status==='running')}>{busy?<LoaderCircle className="spinning"/>:<ArrowUp/>}Ask Codex</Button><Button variant="outline" onClick={handoff} title="Prepare a request for your ChatGPT tab" aria-label="ChatGPT handoff"><ExternalLink/></Button></div>
@@ -60,6 +57,7 @@ export function AssistantPane({open,onClose,path,document,selection,onSave,onRep
  {job?.status==='running'&&<div className="research-response"><p><LoaderCircle className="spinning"/> Reviewing…</p><Button variant="outline" onClick={()=>void perform(async()=>{await api('assistant/cancel',{id:job.id});await refresh();})}>Cancel request</Button></div>}
  {job?.error&&<p className="research-error">{job.error}</p>}{job?.response&&<div className="research-response">{linkedText(job.response)}</div>}
  {job?.replacement&&<div className="research-proposal"><Button variant="outline" onClick={()=>setProposal(!proposal)}>Compare proposed edit</Button>{proposal&&<><h4>Original</h4><pre className="before">{job.selection}</pre><h4>Proposed</h4><pre className="after">{job.replacement}</pre><Button onClick={()=>{try{onReplace(job);setNotice('Proposed edit applied; autosave will retain it.');setProposal(false);}catch(e){setError((e as Error).message);}}}>Apply proposed edit</Button></>}</div>}
+ </>}
  </>}
  {tab==='figures'&&<><label className="figure-import"><Upload/>Import figure<input type="file" aria-label="Import figure" accept=".png,.jpg,.jpeg,.pdf,.eps" disabled={busy} onChange={e=>{const f=e.target.files?.[0];if(f)void upload(f);e.target.value='';}}/></label><select aria-label="Choose figure" value={figure} onChange={e=>setFigure(e.target.value)}><option value="">Select a figure</option>{figures.map(f=><option key={f.path} value={f.path}>{f.path}</option>)}</select>
  {figure&&<><div className="research-figure">{/\.(png|jpe?g)$/i.test(figure)?<img src={projectUrl('/latex-api/figure?path='+encodeURIComponent(figure))} alt={figure}/>:figure.endsWith('.pdf')?<iframe title="Figure preview" src={projectUrl('/latex-api/figure?path='+encodeURIComponent(figure))}/>:<p>EPS vector source</p>}</div><label>Width (mm)<input type="number" min={10} max={300} value={width} onChange={e=>setWidth(Number(e.target.value))}/></label><label>Caption<textarea aria-label="Figure caption" value={caption} onChange={e=>setCaption(e.target.value)} rows={3}/></label><div className="research-actions"><Button disabled={!path.endsWith('.tex')} onClick={()=>{if(width<10||width>300){setError('Choose a width between 10 and 300 mm.');return;}const label=figure.split('/').pop()!.replace(/\.[^.]+$/,'').replace(/[^a-z0-9-]/gi,'-');onInsert(`\n\\begin{figure}[htbp]\n\\centering\n\\includegraphics[width=${width}mm]{${figure}}\n\\caption{${tex(caption)}}\n\\label{fig:${label}}\n\\end{figure}\n`);setNotice('Figure inserted in source.');}}>Insert figure</Button><Button variant="outline" onClick={()=>{setMode('figure');setTab('assistant');}}>Review</Button></div><label>Export resolution<select value={dpi} onChange={e=>setDpi(Number(e.target.value))}><option value={300}>300 DPI</option><option value={600}>600 DPI</option><option value={1200}>1200 DPI</option></select></label><Button variant="outline" disabled={busy||!/\.(png|jpe?g)$/i.test(figure)} onClick={()=>void perform(async()=>{const r=await api<{path:string}>('figures/format',{path:figure,width,dpi});setFigures(await api<Figure[]>('figures'));setFigure(r.path);setNotice('Formatted copy saved. Original preserved.');})}>Save formatted copy</Button><p className="research-context">Resampling changes output size, not scientific detail.</p></>}
