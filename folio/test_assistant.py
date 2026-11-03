@@ -6,7 +6,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 from PIL import Image
-from latex_server import Workspace, EDITABLE
+from latex_server import Workspace
+from folio_config import DEFAULT_EDITABLE as EDITABLE
 from assistant_store import Assistant
 
 

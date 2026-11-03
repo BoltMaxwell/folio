@@ -24,7 +24,7 @@ from urllib.parse import parse_qs, urlparse
 from pypdf import PdfReader
 from objectives_store import Objectives
 from assistant_store import Assistant
-from folio_config import ROOT, WORKSPACE, EDITABLE, INITIAL_FILE, FRONTEND_PORT, API_PORT, executable
+from folio_config import ROOT, WORKSPACE, DEFAULT_EDITABLE, INITIAL_FILE, FRONTEND_PORT, API_PORT, executable
 
 RUNTIME = ROOT / '.folio' / hashlib.sha256(str(WORKSPACE).encode()).hexdigest()[:16]
 ORIGINS = {f'http://127.0.0.1:{FRONTEND_PORT}', f'http://localhost:{FRONTEND_PORT}'}
@@ -52,6 +52,106 @@ def atomic(path, text):
             os.unlink(name)
 
 
+SOURCE_SUFFIXES = {'.tex', '.bib'}
+REFERENCE = re.compile(r'\\(input|include|bibliography|addbibresource)\s*\{([^{}]*)\}')
+HEADINGS = [re.compile(r'\\' + level + r'\*?\s*(?:\[[^\]]*\])?\s*\{') for level in ('(?:chapter|section)', 'subsection')]
+MAIN_FILE = 'main.tex'
+
+
+def strip_comments(text):
+    """Drop everything after an unescaped % on each line."""
+    lines = []
+    for line in text.splitlines():
+        cut, index = len(line), 0
+        while index < len(line):
+            if line[index] == '\\':
+                index += 2
+                continue
+            if line[index] == '%':
+                cut = index
+                break
+            index += 1
+        lines.append(line[:cut])
+    return '\n'.join(lines)
+
+
+def source_problem(project, name):
+    """Why `name` may not be an editable source of `project`, or None."""
+    path = Path(name)
+    if not name or path.is_absolute() or '..' in path.parts or path.suffix not in SOURCE_SUFFIXES:
+        return 'must be a relative .tex or .bib path inside the project'
+    full = Path(project) / name
+    if not full.resolve().is_relative_to(Path(project).resolve()) or any(
+            p.is_symlink() for p in [full, *full.parents] if p.is_relative_to(project)):
+        return 'is outside this isolated project or crosses a symlink'
+    return None
+
+
+def discover_sources(project, main=MAIN_FILE):
+    """Walk \\input/\\include from the main file in document order, then append bibliographies.
+
+    Returns (candidates, warnings). Candidates pass the path rules but may not exist yet.
+    """
+    project = Path(project)
+    tex, bibs, warnings, seen = [], [], [], set()
+
+    def visit(name):
+        if name in seen:
+            return
+        seen.add(name)
+        tex.append(name)
+        path = project / name
+        if not path.is_file():
+            return
+        for command, argument in REFERENCE.findall(strip_comments(path.read_text(errors='replace'))):
+            bibliography = command in {'bibliography', 'addbibresource'}
+            for target in (argument.split(',') if command == 'bibliography' else [argument]):
+                target = target.strip()
+                if not target:
+                    continue
+                if not Path(target).suffix:
+                    target += '.bib' if bibliography else '.tex'
+                problem = source_problem(project, target)
+                if problem:
+                    warnings.append(f'{name}: skipped \\{command}{{{target}}}; it {problem}.')
+                elif bibliography:
+                    if target not in bibs:
+                        bibs.append(target)
+                elif target.endswith('.tex'):
+                    visit(target)
+                else:
+                    warnings.append(f'{name}: skipped \\{command}{{{target}}}; only .tex files are followed.')
+
+    visit(main)
+    return tex + [b for b in bibs if b not in seen], warnings
+
+
+def plain_title(markup, limit=40):
+    """Strip TeX markup from a heading and shorten it for the file menu."""
+    text = re.sub(r'\\[a-zA-Z@]+\*?\s*(\[[^\]]*\])?', ' ', markup)
+    text = re.sub(r'\\.', lambda m: m[0][1:], text)
+    text = re.sub(r'[{}$^_]', '', text).replace('~', ' ')
+    text = ' '.join(text.split())
+    return text if len(text) <= limit else text[:limit - 1].rstrip() + '…'
+
+
+def source_label(name, text):
+    """Menu label: Main, Bibliography, or the first chapter/section (else subsection) title."""
+    if name == MAIN_FILE:
+        return 'Main'
+    if name.endswith('.bib'):
+        return 'Bibliography'
+    text = strip_comments(text)
+    if match := next(filter(None, (h.search(text) for h in HEADINGS)), None):
+        depth, index = 1, match.end()
+        while index < len(text) and depth:
+            depth += {'{': 1, '}': -1}.get(text[index], 0)
+            index += 1
+        if title := plain_title(text[match.end():index - 1]):
+            return title
+    return name
+
+
 def project_revision(sources):
     return digest(json.dumps({key: digest(value) for key, value in sorted(sources.items())}, sort_keys=True))
 
@@ -68,7 +168,7 @@ def mapped_line(before, after, line):
 
 
 class Workspace:
-    def __init__(self, root=WORKSPACE, runtime=RUNTIME):
+    def __init__(self, root=WORKSPACE, runtime=RUNTIME, overrides=None):
         self.root, self.runtime = Path(root).resolve(), Path(runtime).resolve()
         self.project = self.root / 'manuscript'
         self.history = self.root / 'history'
@@ -84,20 +184,69 @@ class Workspace:
         self.started_at = None
         self.render_locks = {}
         self.render_limit = threading.Semaphore(3)
-        self.revision = project_revision(self.sources())
-        self.objectives = Objectives(self.root, EDITABLE)
+        self.overrides = overrides or {}
+        self.files, self.labels, self.warnings = (MAIN_FILE,), {}, []
+        self.discover()
+        try:
+            self.revision = project_revision(self.sources())
+        except OSError:
+            self.revision = ''  # Reported when the paper is opened, not as a server crash.
+        self.objectives = Objectives(self.root, lambda: self.files)
         self.versions = None
 
+    def discover(self):
+        """Recompute the editable files from the main file plus any per-paper override."""
+        override = dict(self.overrides)
+        local = self.project / '.folio.json'
+        warnings = []
+        if local.is_file() and not local.is_symlink():
+            try:
+                override = {**json.loads(local.read_text()), **override}
+            except ValueError as error:
+                warnings.append(f'.folio.json ignored: {error}')
+        candidates, found = discover_sources(self.project)
+        warnings += found
+        if len(candidates) == 1:
+            candidates = list(DEFAULT_EDITABLE)  # The main file inputs nothing.
+        extras = override.get('extra_files', [])
+        candidates += [name for name in (extras if isinstance(extras, list) else []) if name not in candidates]
+        files = []
+        for name in candidates:
+            problem = source_problem(self.project, name) if isinstance(name, str) else 'is not a path'
+            if problem:
+                warnings.append(f'Skipped {name}; it {problem}.')
+            elif not (self.project / name).is_file():
+                if name != MAIN_FILE:
+                    warnings.append(f'Skipped {name}; the file does not exist.')
+            else:
+                files.append(name)
+        if MAIN_FILE not in files:
+            files.insert(0, MAIN_FILE)  # Missing main is a per-request error, not a startup crash.
+        names = override.get('labels', {}) if isinstance(override.get('labels'), dict) else {}
+        labels = {}
+        for name in files:
+            try:
+                text = (self.project / name).read_text(errors='replace')
+            except OSError:
+                text = ''
+            labels[name] = str(names.get(name) or source_label(name, text))
+        bibs = [name for name in files if name.endswith('.bib') and name not in names]
+        if len(bibs) > 1:
+            for name in bibs:
+                labels[name] = 'Bibliography: ' + Path(name).stem
+        with self.lock:
+            self.files, self.labels, self.warnings = tuple(files), labels, warnings
+        return self.files
+
     def path(self, name):
-        if name not in EDITABLE:
+        if name not in self.files:
             raise ValueError('This file is not an editable manuscript source.')
-        path = self.project / name
-        if not path.resolve().is_relative_to(self.project.resolve()) or any(p.is_symlink() for p in [path, *path.parents] if p.is_relative_to(self.project)):
+        if source_problem(self.project, name):
             raise ValueError('Source path is outside this isolated project.')
-        return path
+        return self.project / name
 
     def sources(self):
-        return {name: self.path(name).read_text() for name in EDITABLE}
+        return {name: self.path(name).read_text() for name in self.files}
 
     def file(self, name):
         with self.lock:
@@ -123,20 +272,29 @@ class Workspace:
                     except Exception:
                         atomic(self.path(name), old['content'])
                         raise
+                if name == MAIN_FILE:
+                    self.discover()
                 self.revision = project_revision(self.sources())
-            return {**self.file(name), 'projectRevision': self.revision}
+            return {**self.file(name), 'projectRevision': self.revision, 'files': self.file_list()}
+
+    def file_list(self):
+        return [{'path': name, 'label': self.labels.get(name, name)} for name in self.files]
 
     def status(self):
         with self.lock:
+            notes = ''.join(f'Folio: {warning}\n' for warning in self.warnings)
             return {'building': self.building, 'startedAt': self.started_at, 'error': self.last_error,
-                    'log': self.last_log[-16000:], 'latest': self.latest,
-                    'projectRevision': self.revision, 'files': list(EDITABLE),
-                    'path': str(self.project), 'initialFile': INITIAL_FILE}
+                    'log': notes + self.last_log[-16000:], 'latest': self.latest,
+                    'projectRevision': self.revision,
+                    'files': self.file_list(),
+                    'path': str(self.project),
+                    'initialFile': INITIAL_FILE if INITIAL_FILE in self.files else MAIN_FILE}
 
     def compile(self):
         with self.lock:
             if self.building:
                 return self.status()
+            self.discover()  # Pick up \input edits made outside the editor.
             sources = self.sources()
             self.revision = project_revision(sources)
             self.building, self.last_error, self.started_at = True, '', now()
@@ -249,7 +407,7 @@ class Workspace:
             if not input_path.resolve().is_relative_to((build / 'source').resolve()):
                 continue
             name = input_path.resolve().relative_to((build / 'source').resolve()).as_posix()
-            if name in EDITABLE and 'Line' in record:
+            if name in self.files and 'Line' in record:
                 before = (build / 'source' / name).read_text()
                 after = self.file(name)['content']
                 line, exact = mapped_line(before, after, max(1, int(record['Line'])))

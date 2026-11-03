@@ -1,0 +1,7 @@
+# Notes index
+
+Design and handoff notes for Folio. One numbered file per topic.
+
+- [001 Per-paper file list](001-per-paper-file-list.md) — the editor dropdown comes from a global `editable` tuple that every paper and the stub workspace must satisfy; derive it from `main.tex` inputs per project, with labels from section titles and an optional per-paper override
+- [002 Refine sentence](002-refine-sentence.md) — Review tab task: select one sentence, get Sol 6.1 and/or Opus 5.5 rewrites with paragraph context, rendered and stacked one per line with a meaning-change warning; resizable pane
+- [003 Refine sentence plan](003-refine-sentence-plan.md) — six-task implementation plan for note 002: meaning guard, `refine_store.py` runner for Sol and Opus with routes, `lib/refine.ts` helpers with KaTeX, Review-tab panel, resizable pane, docs and verification

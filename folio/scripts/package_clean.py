@@ -49,6 +49,10 @@ def build_payload(root=ROOT):
         raw = source.read_bytes()
         payload['starter/manuscript/' + name] = raw
         payload['workspace/manuscript/' + name] = raw
+    # Per-paper override: keeps both bibliographies editable before main.tex cites them.
+    override = (root / 'starter/manuscript/.folio.json').read_bytes()
+    payload['starter/manuscript/.folio.json'] = override
+    payload['workspace/manuscript/.folio.json'] = override
     payload['folio.json'] = (json.dumps({'workspace': 'workspace', 'papers_directory': 'papers',
                                        'initial_project': {'id': 'my-paper', 'name': 'My Paper', 'journal': 'Not specified'},
                                        'initial_file': 'main.tex',

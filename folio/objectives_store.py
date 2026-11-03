@@ -46,7 +46,7 @@ class Objectives:
         self.history = self.directory / 'history'
         self.history.mkdir(exist_ok=True)
         self.file = self.directory / 'board.json'
-        self.editable = set(editable)
+        self._editable = editable  # A callable, so the list follows the paper's main file.
         self.mutex = threading.RLock()
         with self.locked():
             if not self.file.exists():
@@ -59,6 +59,10 @@ class Objectives:
                                   'activity': [{'at': stamp(), 'text': 'Added from the starter checklist. Not yet assigned.'}],
                                   'updatedAt': stamp()})
                 atomic(self.file, encoded({'schema': 1, 'tasks': tasks}))
+
+    @property
+    def editable(self):
+        return set(self._editable() if callable(self._editable) else self._editable)
 
     @contextmanager
     def locked(self):

@@ -6,7 +6,8 @@ import zipfile
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
-from latex_server import EDITABLE, Workspace, digest, mapped_line
+from latex_server import Workspace, digest, mapped_line, source_label
+from folio_config import DEFAULT_EDITABLE as EDITABLE
 
 
 class WorkspaceTests(unittest.TestCase):
@@ -107,6 +108,93 @@ class WorkspaceTests(unittest.TestCase):
 
     def test_replaced_text_is_marked_approximate(self):
         self.assertEqual(mapped_line('a\nb\nc', 'a\nupdated\nc', 2), (2, False))
+
+
+
+class DiscoveryTests(unittest.TestCase):
+    """The editable list comes from each paper's main file, not from folio.json."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name) / 'paper'
+        self.project = self.root / 'manuscript'
+        (self.project / 'sections').mkdir(parents=True)
+        self.write('main.tex', '\\documentclass{article}\n\\usepackage[utf8]{inputenc}\n\\begin{document}\n'
+                   '\\input{sections/intro}\n'
+                   '% \\input{sections/old}\n'
+                   'Costs 5\\% more. \\include{sections/method.tex}\n'
+                   '\\includegraphics{figure}\n'
+                   '\\input{../outside}\n'
+                   '\\bibliography{refs, extra}\n\\end{document}\n')
+        self.write('sections/intro.tex', '\\section{The \\emph{first} $\\mathcal{O}(n)$ idea}\n\\input{sections/nested}\n')
+        self.write('sections/nested.tex', 'No heading here.\n')
+        self.write('sections/method.tex', '% \\section{Commented}\n\\section*{Methods}\n')
+        self.write('sections/old.tex', '\\section{Old}\n')
+        self.write('refs.bib', '')
+        self.write('extra.bib', '')
+
+    def write(self, name, text):
+        (self.project / name).write_text(text)
+
+    def workspace(self, **kwargs):
+        return Workspace(self.root, Path(self.temp.name) / 'runtime', **kwargs)
+
+    def test_derives_files_in_document_order(self):
+        ws = self.workspace()
+        self.assertEqual(ws.files, ('main.tex', 'sections/intro.tex', 'sections/nested.tex',
+                                    'sections/method.tex', 'refs.bib', 'extra.bib'))
+        self.assertTrue(any('../outside.tex' in warning for warning in ws.warnings))
+        self.assertIn('Folio: ', ws.status()['log'])
+        with self.assertRaises(ValueError):
+            ws.file('sections/old.tex')
+
+    def test_labels_from_headings(self):
+        labels = {f['path']: f['label'] for f in self.workspace().status()['files']}
+        self.assertEqual(labels['main.tex'], 'Main')
+        self.assertEqual(labels['sections/intro.tex'], 'The first O(n) idea')
+        self.assertEqual(labels['sections/method.tex'], 'Methods')
+        self.assertEqual(labels['sections/nested.tex'], 'sections/nested.tex')
+        self.assertEqual(labels['refs.bib'], 'Bibliography: refs')
+        self.assertEqual(source_label('a.tex', '\\section{' + 'x' * 60 + '}'), 'x' * 39 + '…')
+        self.assertEqual(source_label('refs.bib', ''), 'Bibliography')
+        self.assertEqual(source_label('a.tex', '\\subsection{Sub}\n\\section{Top}'), 'Top')
+        self.assertEqual(source_label('a.tex', '\\subsection{Sub}\n'), 'Sub')
+
+    def test_saving_main_updates_the_list(self):
+        ws = self.workspace()
+        self.write('sections/new.tex', '\\section{New}\n')
+        main = ws.file('main.tex')
+        saved = ws.save('main.tex', main['content'].replace('% \\input{sections/old}', '\\input{sections/new}'), main['version'])
+        self.assertIn({'path': 'sections/new.tex', 'label': 'New'}, saved['files'])
+        self.assertEqual(ws.file('sections/new.tex')['content'], '\\section{New}\n')
+
+    def test_missing_input_is_skipped_not_fatal(self):
+        self.write('main.tex', '\\input{sections/intro}\n\\input{sections/absent}\n')
+        ws = self.workspace()
+        self.assertEqual(ws.files, ('main.tex', 'sections/intro.tex', 'sections/nested.tex'))
+        self.assertTrue(any('sections/absent.tex' in warning for warning in ws.warnings))
+
+    def test_symlinked_input_is_rejected(self):
+        outside = Path(self.temp.name) / 'secret.tex'
+        outside.write_text('private')
+        (self.project / 'sections/link.tex').symlink_to(outside)
+        self.write('main.tex', '\\input{sections/link}\n\\input{sections/intro}\n')
+        self.assertNotIn('sections/link.tex', self.workspace().files)
+
+    def test_overrides_and_fallback(self):
+        self.write('.folio.json', json.dumps({'extra_files': ['macros.tex', '../x.tex'],
+                                              'labels': {'sections/intro.tex': 'Intro'}}))
+        self.write('macros.tex', '\\newcommand{\\R}{\\mathbb{R}}\n')
+        ws = self.workspace()
+        self.assertEqual(ws.files[-1], 'macros.tex')
+        self.assertEqual(ws.labels['sections/intro.tex'], 'Intro')
+        ws = self.workspace(overrides={'labels': {'main.tex': 'Root'}})
+        self.assertEqual(ws.labels['main.tex'], 'Root')
+        self.write('main.tex', 'Inputs nothing.\n')
+        (self.project / '.folio.json').unlink()
+        self.write('manuscript.tex', 'Fallback.\n')
+        self.assertEqual(self.workspace().files, ('main.tex', 'manuscript.tex'))
 
 
 if __name__ == '__main__':

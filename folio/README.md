@@ -33,8 +33,14 @@ The starter deliberately contains no research, author details, or proprietary
 journal files. To use a journal template, add its officially supplied class and
 style files to that paper's `manuscript` folder and update `main.tex`.
 
-`folio.json` defines the initial workspace, new-paper directory, and editable
-`.tex`/`.bib` filenames. Change its initial-paper name before the first launch;
+`folio.json` defines the initial workspace and new-paper directory. Each paper's
+editable files come from its own `main.tex`: every `\input`/`\include` (followed
+recursively, in document order) plus the `\bibliography` files, labelled by their
+first section title. Saving `main.tex` or compiling refreshes the list, so a new
+section needs no restart. A `.folio.json` in the paper's `manuscript` folder may
+add `extra_files` (edited but not input, such as a macros file) and `labels`
+(path to name). The `editable` list in `folio.json` is used only when `main.tex`
+inputs nothing. Change the initial-paper name before the first launch;
 after launch the local `.folio/projects.json` registry holds project names and
 paths. Moving an already-used folder requires updating those absolute registry
 paths while Folio is stopped. Do not copy another person's registry.

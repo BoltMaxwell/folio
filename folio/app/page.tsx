@@ -14,8 +14,9 @@ import { PaperSwitcher } from '@/components/paper-switcher';
 import { Sparkles } from 'lucide-react';
 import { requestObjectiveSolution } from '@/lib/manual-navigation';
 
-type Source = { path: string; content: string; version: string; projectRevision?: string };
-type Status = { building: boolean; error: string; log: string; latest: Build | null; projectRevision: string; files: string[]; path: string; initialFile: string };
+type SourceFile = { path: string; label: string };
+type Source = { path: string; content: string; version: string; projectRevision?: string; files?: SourceFile[] };
+type Status = { building: boolean; error: string; log: string; latest: Build | null; projectRevision: string; files: SourceFile[]; path: string; initialFile: string };
 type Jump = { path: string; line: number; exact?: boolean; stale?: boolean };
 const BACKUP = () => 'folio-portable-source:' + currentProject() + ':';
 // Per-project UI preferences that survive a reload: the file last open in the editor, whether the assistant pane is
@@ -36,9 +37,6 @@ function positionOf(root: HTMLElement): Position | null {
 }
 function readPrefs(): Prefs { try { return JSON.parse(localStorage.getItem(PREFS()) || '{}'); } catch { return {}; } }
 function writePrefs(patch: Prefs) { try { localStorage.setItem(PREFS(), JSON.stringify({ ...readPrefs(), ...patch })); } catch { /* Storage unavailable. */ } }
-const labels: Record<string, string> = { 'main.tex': 'Main', 'manuscript.tex': 'Main manuscript',
-  'materials_and_methods.tex': 'Materials & methods', 'results_body.tex': 'Results & figures',
-  'references.bib': 'Introduction references', 'methods_references.bib': 'Methods references' };
 
 async function api<T>(path: string, body?: unknown): Promise<T> {
   try {
@@ -120,7 +118,7 @@ export default function LatexStudio() {
       try {
         const saved = await api<Source>('file', submitted);
         state.current.version = saved.version; state.current.saved = submitted.content;
-        setStatus(previous => previous ? { ...previous, projectRevision: saved.projectRevision || previous.projectRevision } : previous);
+        setStatus(previous => previous ? { ...previous, projectRevision: saved.projectRevision || previous.projectRevision, files: saved.files || previous.files } : previous);
         setError('');
         if (state.current.content === submitted.content) {
           setSaveStatus('Saved');
@@ -200,7 +198,7 @@ export default function LatexStudio() {
       setStatus(current);
       if (typeof prefs.assistant === 'boolean') setAssistantOpen(prefs.assistant);
       if (typeof prefs.zoom === 'number' && Number.isFinite(prefs.zoom)) setZoom(clampZoom(Math.round(prefs.zoom)));
-      void openFile(prefs.file && current.files.includes(prefs.file) ? prefs.file : current.initialFile);
+      void openFile(prefs.file && current.files.some(file => file.path === prefs.file) ? prefs.file : current.initialFile);
     }).catch(err => setError((err as Error).message));
     try { setDark(localStorage.getItem('folio-latex-theme-v3') === 'dark'); } catch { /* Default light. */ }
   }, []);
@@ -351,7 +349,7 @@ export default function LatexStudio() {
     <div className="latex-workspace" ref={workspace} data-mobile={mobile} style={{ '--split': `${split}%` } as React.CSSProperties}>
       <section className="source-pane pane" aria-label="LaTeX source">
         <div className="source-heading source-commandbar">
-          <div className="file-selector"><FileCode2 /><select aria-label="Choose manuscript source file" title={source.path} value={source.path} disabled={switching || !!recovery} onChange={event => void openFile(event.target.value)}>{(status?.files || ['manuscript.tex']).map(path => <option key={path} value={path}>{labels[path] || path}</option>)}</select></div>
+          <div className="file-selector"><FileCode2 /><select aria-label="Choose manuscript source file" title={source.path} value={source.path} disabled={switching || !!recovery} onChange={event => void openFile(event.target.value)}>{(status?.files.some(file => file.path === source.path) ? status.files : [...(status?.files || []), { path: source.path, label: source.path }]).map(file => <option key={file.path} value={file.path} title={file.path}>{file.label}</option>)}</select></div>
           <select className="section-select" value="" aria-label="Jump to section in source" title="Jump to section" disabled={!outline.length || !!recovery} onChange={event => setJump({ line: Number(event.target.value), token: Date.now() })}><option value="" disabled>Section...</option>{outline.map(section => <option key={section.line} value={section.line}>{section.title}</option>)}</select>
           <Button variant="ghost" className="find-pdf" aria-label="Find source location in PDF" title="Find source location in PDF" onClick={toPdf} disabled={!status?.latest || syncBusy || !!recovery}><UnfoldVertical /><span>Find in PDF</span></Button>
           <Button size="icon" variant="ghost" aria-label={focus ? 'Show PDF pane' : 'Focus source editor'} title={focus ? 'Show PDF pane' : 'Focus source editor'} onClick={() => setFocus(!focus)}><Maximize2 /></Button>

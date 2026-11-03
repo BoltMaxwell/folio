@@ -22,3 +22,4 @@ vendor/synctex/synctex
 # Private user data in a personal installation
 workspace/
 papers/
+.superpowers/

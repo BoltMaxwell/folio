@@ -10,7 +10,8 @@ import urllib.request
 
 from assistant_store import Assistant
 from connector_store import Connector, version
-from latex_server import Workspace, EDITABLE, LocalHTTPServer, handler
+from latex_server import Workspace, LocalHTTPServer, handler
+from folio_config import DEFAULT_EDITABLE as EDITABLE
 
 
 class ConnectorTests(unittest.TestCase):

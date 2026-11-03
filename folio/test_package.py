@@ -26,7 +26,7 @@ class PackageTests(unittest.TestCase):
             self.assertIn(name, payload)
         self.assertIn(b'workspace/', payload['.gitignore'])
         self.assertEqual({k for k in payload if k.startswith('workspace/')},
-                         {'workspace/manuscript/' + name for name in config['editable']})
+                         {'workspace/manuscript/' + name for name in [*config['editable'], '.folio.json']})
 
     def test_forbidden_files_and_credentials_rejected(self):
         for name in ('../escape', '.folio/settings.json', 'workspace/reviews/chat.md',

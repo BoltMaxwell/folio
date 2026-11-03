@@ -8,7 +8,8 @@ import urllib.request
 
 from assistant_store import Assistant
 from connector_store import Connector
-from latex_server import Workspace, EDITABLE, LocalHTTPServer
+from latex_server import Workspace, LocalHTTPServer
+from folio_config import DEFAULT_EDITABLE as EDITABLE
 from paper_projects import Projects, project_handler
 
 

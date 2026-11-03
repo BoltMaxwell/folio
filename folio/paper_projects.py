@@ -8,7 +8,7 @@ import uuid
 from urllib.parse import urlparse
 
 from folio_config import ROOT, CONFIG
-from latex_server import Workspace, handler, atomic, ORIGINS
+from latex_server import Workspace, handler, atomic, discover_sources, ORIGINS
 from paper_versions import PaperVersions
 
 
@@ -45,7 +45,11 @@ class Projects:
                 from pathlib import Path
                 root = Path(item['root'])
                 ws = self.initial if root == self.initial.root else Workspace(
-                    root, self.initial.runtime.parent / ('paper-' + hashlib.sha256(str(root).encode()).hexdigest()[:16]))
+                    root, self.initial.runtime.parent / ('paper-' + hashlib.sha256(str(root).encode()).hexdigest()[:16]),
+                    overrides=item.get('folio'))
+                if ws is self.initial and item.get('folio'):
+                    ws.overrides = item['folio']
+                    ws.discover()
                 ws.project_id, ws.project_name, ws.auto_apply = identifier, item['name'], True
                 ws.journal = item.get('journal', 'Experiments in Fluids' if identifier == 'coupled-piv' else 'Not specified')
                 ws.versions = PaperVersions(ws.project)
@@ -61,7 +65,7 @@ class Projects:
             root = self.papers / identifier
             # Use the neutral starter, never another author's working manuscript.
             shutil.copytree(ROOT / 'starter' / 'manuscript', root / 'manuscript')
-            for filename in CONFIG['editable']:
+            for filename in discover_sources(root / 'manuscript')[0]:
                 target = root / 'manuscript' / filename
                 if not target.exists():
                     target.parent.mkdir(parents=True, exist_ok=True)

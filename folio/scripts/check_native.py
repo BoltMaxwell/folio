@@ -8,7 +8,8 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from latex_server import Workspace, EDITABLE
+from latex_server import Workspace
+from folio_config import DEFAULT_EDITABLE as EDITABLE
 
 with tempfile.TemporaryDirectory(prefix='folio-check-') as directory:
     root = Path(directory)

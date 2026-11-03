@@ -9,7 +9,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from latex_server import EDITABLE, LocalHTTPServer, Workspace, handler
+from latex_server import LocalHTTPServer, Workspace, handler
+from folio_config import DEFAULT_EDITABLE as EDITABLE
 from folio_config import FRONTEND_PORT
 
 
