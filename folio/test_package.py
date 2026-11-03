@@ -19,7 +19,7 @@ class PackageTests(unittest.TestCase):
         for name in config['editable']:
             self.assertEqual(payload['workspace/manuscript/' + name],
                              (ROOT / 'starter/manuscript' / name).read_bytes())
-        for name in ('assistant_store.py', 'folio_mcp.py', 'connector_store.py',
+        for name in ('assistant_store.py', 'refine_store.py', 'test_refine.py', 'folio_mcp.py', 'connector_store.py',
                      'paper_projects.py', 'paper_versions.py', 'lib/paper-project.ts',
                      'scripts/setup.py', 'requirements-connector.txt',
                      '.agents/skills/math-paper-writing/SKILL.md', 'PERSONAL_CONNECTIONS.md'):

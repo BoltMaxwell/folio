@@ -24,6 +24,7 @@ from urllib.parse import parse_qs, urlparse
 from pypdf import PdfReader
 from objectives_store import Objectives
 from assistant_store import Assistant
+from refine_store import Refiner
 from folio_config import ROOT, WORKSPACE, DEFAULT_EDITABLE, INITIAL_FILE, FRONTEND_PORT, API_PORT, executable
 
 RUNTIME = ROOT / '.folio' / hashlib.sha256(str(WORKSPACE).encode()).hexdigest()[:16]
@@ -447,6 +448,7 @@ class LocalHTTPServer(ThreadingHTTPServer):
 
 def handler(workspace):
     assistant = Assistant(workspace)
+    refiner = Refiner(workspace, assistant)
     from connector_store import Connector
     connector = Connector(workspace, assistant)
     class Handler(BaseHTTPRequestHandler):
@@ -481,6 +483,8 @@ def handler(workspace):
                     self.json(assistant.account())
                 elif path == '/latex-api/assistant/jobs':
                     self.json(assistant.jobs())
+                elif path == '/latex-api/refine/latest':
+                    self.json(refiner.latest())
                 elif path == '/latex-api/assistant/transcript':
                     self.send(assistant.transcript(query['conversation'][0]), 'text/markdown; charset=utf-8')
                 elif path == '/latex-api/connector/status':
@@ -536,6 +540,10 @@ def handler(workspace):
                     self.json(assistant.start(body))
                 elif self.path == '/latex-api/assistant/cancel':
                     self.json(assistant.cancel(body['id']))
+                elif self.path == '/latex-api/refine/start':
+                    self.json(refiner.start(body))
+                elif self.path == '/latex-api/refine/cancel':
+                    self.json(refiner.cancel())
                 elif self.path == '/latex-api/connector/configure':
                     self.json(connector.configure(body['enabled']))
                 elif self.path == '/latex-api/connector/editor':

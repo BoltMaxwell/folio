@@ -123,11 +123,34 @@ empty scratch directory, with effort `low`.
   `structured_output` present, `modelUsage` showing only `claude-opus-5-5`,
   and OAuth working under `--setting-sources ""`.
   - **Send the prompt on stdin**: with no stdin, the CLI waits 3 s and warns.
-  - **Open: 4,416 input tokens for a ~150-token prompt.** The user's global
-    `~/.claude/CLAUDE.md` may still be loaded. The build must establish
-    this without a model call, from the CLI's docs or a `--debug` dry path,
-    and suppress it if it can be done without breaking OAuth. If it cannot,
-    record the residual here.
+  - **Memory-file isolation, resolved 2026-11-02 without a model call.**
+    The smoke call used about 4,400 input tokens for a prompt of about 150
+    tokens, so the user's `~/.claude/CLAUDE.md` might have been loaded. Two
+    sources were checked.
+    - **Docs** (`code.claude.com/docs/en/memory` and `/env-vars`). They
+      document `CLAUDE_CODE_DISABLE_CLAUDE_MDS=1` as "prevent loading any
+      CLAUDE.md memory files into context, including user, project, and
+      auto memory files". They also document
+      `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`. They do not say that
+      `--setting-sources ""` skips the user `CLAUDE.md`. They only say that
+      excluding `project` or `local` drops project rules and
+      `CLAUDE.local.md`.
+    - **CLI 2.1.316.** `claude --help` lists `--safe-mode` (all
+      customisations off, auth unchanged). It also confirms that `--bare`
+      never reads OAuth or the keychain. In the installed bundle, the
+      user/managed memory loader returns early when
+      `CLAUDE_CODE_DISABLE_CLAUDE_MDS` is set.
+
+    The runner now sets both environment variables on the `claude` child,
+    and keeps `--setting-sources ""` and an empty temporary `cwd`. Neither
+    variable touches `HOME`, the keychain or OAuth. `--safe-mode` was not
+    added, because the documented variables are narrower.
+
+    **Residual, not verified.** With no live call, there is no measurement
+    of how much the input token count drops. Some of the 4,400 tokens are
+    probably Claude Code's own fixed overhead. The approved one-call smoke
+    could confirm this and that OAuth still works with the two variables
+    set.
   - Opus kept the citation and escaped the `%` (the test sentence had a
     bare `%`).
 

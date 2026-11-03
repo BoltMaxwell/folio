@@ -96,7 +96,7 @@ class Assistant:
         return path.read_bytes()
 
     def jobs(self):
-        return sorted([json.loads(p.read_text()) for p in self.directory.glob('*.json') if not p.name.endswith('.result.json')], key=lambda j: j['created'], reverse=True)
+        return sorted([json.loads(p.read_text()) for p in self.directory.glob('*.json') if not p.name.endswith('.result.json') and p.name != 'refine-latest.json'], key=lambda j: j['created'], reverse=True)
 
     def account(self):
         if not self.codex:
