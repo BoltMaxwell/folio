@@ -79,15 +79,21 @@ class PromptTests(unittest.TestCase):
 
 
 FAKE = '''#!{python}
-import json, os, sys, time
+import json, os, signal, sys, time
 KIND = {kind!r}
 args = sys.argv[1:]
 stdin = sys.stdin.read()
-keys = ('ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'CODEX_API_KEY', 'CLAUDE_CODE_DISABLE_CLAUDE_MDS', 'CLAUDE_CODE_DISABLE_AUTO_MEMORY')
+keys = ('ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'CODEX_API_KEY', 'CLAUDE_CODE_DISABLE_CLAUDE_MDS', 'CLAUDE_CODE_DISABLE_AUTO_MEMORY',
+        'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_BASE_URL', 'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX',
+        'CLAUDE_CODE_USE_FOUNDRY', 'CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_SSE_PORT', 'OPENAI_BASE_URL',
+        'FOLIO_KEEP_ME')
 with open(os.environ['FAKE_LOG'], 'a') as log:
     log.write(json.dumps({{'kind': KIND, 'argv': args, 'stdin': stdin, 'cwd': os.getcwd(), 'entries': os.listdir('.'),
                           'env': {{k: os.environ.get(k) for k in keys}}}}) + '\\n')
 mode = os.environ.get('MODE', 'ok')
+if mode == 'stubborn':
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    time.sleep(60)
 if mode == 'sleep':
     time.sleep(60)
 if mode == 'fail':
@@ -208,7 +214,9 @@ class RefinerTests(unittest.TestCase):
         self.assertEqual(self.calls('claude'), [])
 
     def test_claude_command_flags_and_isolation(self):
-        _, latest = self.run_round(models=['opus'])
+        overrides = {name: 'set-in-shell' for name in refine_store.STRIP_ENV}
+        with patch.dict(os.environ, {**overrides, 'FOLIO_KEEP_ME': 'kept'}):
+            _, latest = self.run_round(models=['opus'])
         self.assertEqual(latest['results']['opus']['status'], 'complete', latest)
         self.assertEqual(latest['results']['opus']['sentence'], 'A better sentence.')
         self.assertEqual(latest['results']['opus']['note'], 'tightened')
@@ -229,6 +237,11 @@ class RefinerTests(unittest.TestCase):
         self.assertIn(MARK_OPEN + SENTENCE + MARK_CLOSE, call['stdin'])
         self.assertNotIn(SENTENCE, ' '.join(argv))
         self.assertIsNone(call['env']['ANTHROPIC_API_KEY'])
+        for name in ('ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_BASE_URL', 'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX',
+                     'CLAUDE_CODE_USE_FOUNDRY', 'CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_SSE_PORT',
+                     'OPENAI_BASE_URL', 'OPENAI_API_KEY', 'CODEX_API_KEY'):
+            self.assertIsNone(call['env'][name], name)
+        self.assertEqual(call['env']['FOLIO_KEEP_ME'], 'kept')
         self.assertEqual(call['env']['CLAUDE_CODE_DISABLE_CLAUDE_MDS'], '1')
         self.assertEqual(call['env']['CLAUDE_CODE_DISABLE_AUTO_MEMORY'], '1')
 
@@ -280,6 +293,21 @@ class RefinerTests(unittest.TestCase):
         self.assertEqual(reloaded['results']['opus']['error'], 'Interrupted by server restart.')
         self.assertEqual(reloaded['results']['sol']['status'], 'complete')
         self.assertEqual(json.loads(stored.read_text())['results']['opus']['status'], 'failed')
+
+    def test_corrupt_round_file_means_no_round(self):
+        stored = self.assistant.directory / 'refine-latest.json'
+        for garbage in ('{not json', '[1, 2]', '{"id": "x", "results": {"opus": {}}}', '{"results": {"opus": 3}}', '\udcff'):
+            with self.subTest(garbage=garbage):
+                stored.write_bytes(garbage.encode('utf-8', 'surrogateescape'))
+                refiner = Refiner(self.workspace, self.assistant)
+                if garbage.startswith('{"id"'):
+                    self.assertEqual(refiner.latest()['results']['opus'], {})
+                else:
+                    self.assertEqual(refiner.latest(), {})
+                self.assertEqual(refiner.cancel(), {'ok': False})
+        # The server still starts and answers for this paper.
+        stored.write_text('{not json')
+        handler(self.workspace)
 
     def test_round_file_is_not_a_review_job(self):
         self.run_round()
@@ -353,6 +381,16 @@ class RefinerTests(unittest.TestCase):
         for name in ('sol', 'opus'):
             self.assertEqual(latest['results'][name]['status'], 'failed')
             self.assertIn('No answer within', latest['results'][name]['error'])
+        self.assertEqual(self.refiner.processes, {})
+
+    def test_timeout_kills_a_cli_that_ignores_sigterm(self):
+        with patch.object(refine_store, 'TIMEOUT', 1), patch.object(refine_store, 'KILL_GRACE', 0.5), \
+                patch.dict(os.environ, {'MODE': 'stubborn'}):
+            began = time.monotonic()
+            _, latest = self.run_round(models=['opus'])
+        self.assertLess(time.monotonic() - began, 10)
+        self.assertEqual(latest['results']['opus']['status'], 'failed')
+        self.assertIn('No answer within', latest['results']['opus']['error'])
         self.assertEqual(self.refiner.processes, {})
 
     def test_refine_does_not_block_review_queue(self):

@@ -75,10 +75,16 @@ def build_prompt(paragraph, offset, sentence, instruction):
 
 
 TIMEOUT = 300
+KILL_GRACE = 5  # Seconds a timed-out CLI gets after SIGTERM before SIGKILL.
 TIMEOUT_MESSAGE = 'No answer within 300 s; try again or lower the effort.'
 EFFORTS = ('low', 'medium', 'high', 'xhigh', 'ultra')
 MODELS = CONFIG.get('refine_models', {'sol': 'gpt-6.1-sol', 'opus': 'claude-opus-5-5'})
 LIMITS = {'sentence': 4_000, 'paragraph': 20_000, 'instruction': 2_000}
+# The sign-in is the only auth: an API key, auth token, endpoint override or cloud-provider switch in the shell must not
+# silently bill another account or send the paragraph elsewhere; nested-session markers from Claude Code are dropped too.
+STRIP_ENV = ('OPENAI_API_KEY', 'CODEX_API_KEY', 'ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_BASE_URL',
+             'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX', 'CLAUDE_CODE_USE_FOUNDRY',
+             'CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_SSE_PORT', 'OPENAI_BASE_URL')
 
 
 class Refiner:
@@ -90,12 +96,23 @@ class Refiner:
         self.lock = threading.RLock()
         self.processes = {}
         self.threads = []
-        self.round = json.loads(self.file.read_text()) if self.file.exists() else {}
-        interrupted = [e for e in self.round.get('results', {}).values() if e['status'] == 'running']
+        self.round = self.load()
+        interrupted = [e for e in self.round.get('results', {}).values() if e.get('status') == 'running']
         for entry in interrupted:
             entry.update(status='failed', error='Interrupted by server restart.')
         if interrupted:
             self.store()
+
+    def load(self):
+        """The stored round, or no round when the file is missing or unreadable (one bad file must not stop the server)."""
+        try:
+            data = json.loads(self.file.read_text())
+        except (OSError, ValueError):
+            return {}
+        if not isinstance(data, dict) or not isinstance(data.get('results', {}), dict) or \
+                not all(isinstance(e, dict) for e in data.get('results', {}).values()):
+            return {}
+        return data
 
     def store(self):
         temporary = self.file.with_suffix('.tmp')
@@ -155,7 +172,7 @@ class Refiner:
                 stopped = True
             self.processes.clear()
             for entry in self.round.get('results', {}).values():
-                if entry['status'] == 'running':
+                if entry.get('status') == 'running':
                     entry.update(status='cancelled')
                     stopped = True
             if stopped:
@@ -201,8 +218,7 @@ class Refiner:
             scratch = Path(scratch)
             work = scratch / 'work'
             work.mkdir()
-            # The sign-in is the only auth: an API key in the shell must not silently bill the author.
-            env = {k: v for k, v in os.environ.items() if k not in ('OPENAI_API_KEY', 'CODEX_API_KEY', 'ANTHROPIC_API_KEY')}
+            env = {k: v for k, v in os.environ.items() if k not in STRIP_ENV}
             if name == 'sol':
                 account = self.assistant.account() if self.assistant.codex else {'connected': False, 'message': 'Install Codex and sign in with ChatGPT.'}
                 if not account['connected']:
@@ -238,7 +254,14 @@ class Refiner:
                     os.killpg(proc.pid, signal.SIGTERM)
                 except ProcessLookupError:
                     pass
-                proc.communicate()
+                try:
+                    proc.communicate(timeout=KILL_GRACE)
+                except subprocess.TimeoutExpired:
+                    try:
+                        os.killpg(proc.pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                    proc.communicate()
                 raise ValueError(TIMEOUT_MESSAGE)
             if proc.returncode:
                 raise ValueError((stderr.strip() or stdout.strip())[-600:] or 'Request cancelled.')
