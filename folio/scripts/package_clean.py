@@ -14,7 +14,7 @@ requirements-connector.txt folio_config.py latex_server.py objectives_store.py l
 assistant_store.py refine_store.py connector_store.py folio_mcp.py paper_projects.py paper_versions.py
 test_latex_server.py test_objectives.py test_objectives_http.py
 test_assistant.py test_connector.py test_paper_projects.py test_package.py test_refine.py
-lib/utils.ts lib/manual-navigation.ts lib/paper-project.ts public/favicon.svg
+lib/utils.ts lib/manual-navigation.ts lib/paper-project.ts lib/refine.ts lib/refine.test.ts public/favicon.svg
 scripts/build_synctex.py scripts/prime_tex_cache.py scripts/prepare_solution_manual.py
 scripts/check_native.py scripts/package_clean.py scripts/connect_chatgpt.py
 scripts/setup.py scripts/check_portable.mjs'''.split()
