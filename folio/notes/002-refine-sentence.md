@@ -290,9 +290,12 @@ only. A repeated sentence is fine, because offsets disambiguate it. The
 Refine button saves first, as `submit()` already does with `onSave`. Saving then follows the existing autosave, version check and Git
 snapshot path. After Apply, the results block stays, with the applied line
 marked *(my call)*. *(Amended 2026-11-02:)* once one line of a round is
-applied, every Apply in that round is disabled ("Undo (⌘Z) to apply a
-different line"). The original sentence is gone from the file by then, so a
+applied, every Apply in that round is disabled ("One line per round. To use another, undo (⌘Z) and select the
+sentence again"). The original sentence is gone from the file by then, so a
 second Apply would fall to step 2 and could overwrite another occurrence.
+The lock lives in the tab's `sessionStorage`, so it survives a reload but
+not a new tab; there, a second Apply can still reach step 2 when an
+identical copy of the original sentence exists elsewhere in the file.
 
 ## 6. Constraints (AGENTS.md and Folio conventions)
 
