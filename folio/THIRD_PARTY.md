@@ -3,7 +3,8 @@
 The npm lockfile records exact frontend dependencies. Their upstream licenses
 remain applicable; dependency installation supplies their package notices.
 The app uses React, Vinext/Vite, CodeMirror, Tailwind, Base UI/shadcn-style
-components, and Lucide icons. The Python backend uses pypdf and Pillow; the
+components, and Lucide icons. KaTeX 0.19.0 (MIT, https://github.com/KaTeX/KaTeX)
+renders maths in the Refine sentence preview. The Python backend uses pypdf and Pillow; the
 optional ChatGPT connector uses the MCP Python SDK. Tectonic and
 Poppler are separately installed native tools, not bundled binaries.
 
