@@ -20,7 +20,8 @@ const prompts: Record<string,string> = {
 function linkedText(text:string){return text.split(/(https?:\/\/[^\s<>]+)/g).map((part,i)=>/^https?:/.test(part)?<a key={i} href={part.replace(/[).,]+$/,'')} target="_blank" rel="noopener noreferrer">{part}</a>:part);}
 function tex(text:string){return text.replace(/[\\{}%&#_$]/g,c=>({'\\':'\\textbackslash{}','{':'\\{','}':'\\}','%':'\\%','&':'\\&','#':'\\#','_':'\\_','$':'\\$'}[c]||c));}
 
-export function AssistantPane({open,onClose,path,document,selection,onSave,onReplace,onInsert,onOpen,onApplyRefine}: {
+export function AssistantPane({paneWidth,onResizeStart,open,onClose,path,document,selection,onSave,onReplace,onInsert,onOpen,onApplyRefine}: {
+ paneWidth?:number;onResizeStart:(event:React.PointerEvent<HTMLDivElement>)=>void;
  open:boolean;onClose:()=>void;path:string;document:string;selection:Selection;onSave:()=>Promise<boolean>;
  onReplace:(job:Job)=>void;onInsert:(text:string)=>void;onOpen:(path:string)=>Promise<boolean>;onApplyRefine:(round:Round,model:string)=>void;
 }){
@@ -41,7 +42,8 @@ export function AssistantPane({open,onClose,path,document,selection,onSave,onRep
  function handoff(){setPacket(`Please help with this Experiments in Fluids manuscript. Preserve scientific meaning and never invent results or references.\n\n${instruction.trim()||prompts[mode]}\n\nFile: ${path}\nSelected passage:\n${selection.text||document}\n\nFull file:\n${document}`);}
  async function upload(file:File){await perform(async()=>{if(file.size>15_000_000)throw Error('Choose a figure smaller than 15 MB.');const data=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=reject;reader.readAsDataURL(file);});const result=await api<{path:string}>('figures/upload',{name:file.name,data});setFigures(await api<Figure[]>('figures'));setFigure(result.path);setNotice('Figure imported.');});}
  if(!open)return null;
- return <aside className="research-pane" aria-label="Manuscript assistant">
+ return <aside className="research-pane" aria-label="Manuscript assistant" style={{width:paneWidth}}>
+ <div className="research-resize" role="separator" aria-orientation="vertical" aria-label="Resize assistant pane" onPointerDown={onResizeStart}/>
  <div className="research-heading"><div><Sparkles/><strong>Paper workspace</strong></div><Button size="icon" variant="ghost" onClick={onClose} aria-label="Close assistant"><X/></Button></div>
  <nav className="research-tabs"><button aria-pressed={tab==='chat'} onClick={()=>setTab('chat')}>Chat</button><button aria-pressed={tab==='assistant'} onClick={()=>setTab('assistant')}><Sparkles/>Review</button><button aria-pressed={tab==='figures'} onClick={()=>setTab('figures')}><FileImage/>Figures</button><button aria-pressed={tab==='references'} onClick={()=>setTab('references')}><Library/>References</button></nav>
  <label className="codex-effort">Codex effort<select aria-label="Codex reasoning effort" value={effort} onChange={e=>chooseEffort(e.target.value)}><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="xhigh">Extra high</option><option value="ultra">Ultra</option></select></label>

@@ -13,7 +13,7 @@ import { AssistantPane } from '@/components/assistant-pane';
 import { PaperSwitcher } from '@/components/paper-switcher';
 import { Sparkles } from 'lucide-react';
 import { requestObjectiveSolution } from '@/lib/manual-navigation';
-import { applyRefine } from '@/lib/refine';
+import { applyRefine, clampPaneWidth, PANE_MIN } from '@/lib/refine';
 
 type SourceFile = { path: string; label: string };
 type Source = { path: string; content: string; version: string; projectRevision?: string; files?: SourceFile[] };
@@ -25,7 +25,7 @@ const BACKUP = () => 'folio-portable-source:' + currentProject() + ':';
 // height rather than a pixel offset, so it still lands on the same passage at another zoom or pane width.
 const PREFS = () => 'folio-prefs:' + currentProject();
 type Position = { page: number; fraction: number };
-type Prefs = { file?: string; assistant?: boolean; zoom?: number; position?: Position };
+type Prefs = { file?: string; assistant?: boolean; zoom?: number; position?: Position; paneWidth?: number; paneOverlayWidth?: number };
 const SHEET_INSET = 16; // Pixels between the pane top and a sheet's top when a page is navigated to.
 function positionOf(root: HTMLElement): Position | null {
   const line = root.getBoundingClientRect().top + SHEET_INSET;
@@ -69,6 +69,9 @@ export default function LatexStudio() {
   const [dark, setDark] = useState(false);
   const [page, setPage] = useState(1);
   const [zoom, setZoom] = useState(100);
+  const [paneStored, setPaneStored] = useState<{ docked?: number; overlay?: number }>({});
+  const [paneView, setPaneView] = useState({ overlay: false, parent: 0, viewport: 0 });
+  const paneDrag = useRef<(() => void) | null>(null);
   const [split, setSplit] = useState(50);
   const [logs, setLogs] = useState(false);
   const [focus, setFocus] = useState(false);
@@ -198,6 +201,8 @@ export default function LatexStudio() {
       const prefs = readPrefs();
       setStatus(current);
       if (typeof prefs.assistant === 'boolean') setAssistantOpen(prefs.assistant);
+      const finite = (v: unknown) => typeof v === 'number' && Number.isFinite(v) ? v : undefined;
+      setPaneStored({ docked: finite(prefs.paneWidth), overlay: finite(prefs.paneOverlayWidth) });
       if (typeof prefs.zoom === 'number' && Number.isFinite(prefs.zoom)) setZoom(clampZoom(Math.round(prefs.zoom)));
       void openFile(prefs.file && current.files.some(file => file.path === prefs.file) ? prefs.file : current.initialFile);
     }).catch(err => setError((err as Error).message));
@@ -319,6 +324,35 @@ export default function LatexStudio() {
     setDark(!dark);
     try { localStorage.setItem('folio-latex-theme-v3', dark ? 'light' : 'dark'); } catch { /* Session preference still works. */ }
   }
+  useEffect(() => {
+    const measure = () => setPaneView({ overlay: window.matchMedia('(max-width:1400px)').matches, parent: workspace.current?.parentElement?.clientWidth ?? 0, viewport: window.innerWidth });
+    measure(); window.addEventListener('resize', measure);
+    return () => { window.removeEventListener('resize', measure); paneDrag.current?.(); };
+  }, [assistantOpen, objectivesOpen]);
+  const paneAvailable = paneView.overlay ? paneView.viewport : paneView.parent;
+  const paneWidth = paneAvailable ? clampPaneWidth((paneView.overlay ? paneStored.overlay : paneStored.docked) ?? (paneView.overlay ? 400 : PANE_MIN), paneAvailable, paneView.overlay) : undefined;
+  function startPaneResize(event: React.PointerEvent<HTMLDivElement>) {
+    const grip = event.currentTarget, parent = workspace.current?.parentElement;
+    if (!parent || event.button > 0) return;
+    event.preventDefault(); paneDrag.current?.();
+    grip.setPointerCapture(event.pointerId);
+    const overlay = window.matchMedia('(max-width:1400px)').matches;
+    let latest: number | undefined;
+    const move = (e: PointerEvent) => {
+      const available = overlay ? window.innerWidth : parent.clientWidth;
+      const raw = overlay ? window.innerWidth - e.clientX : parent.getBoundingClientRect().right - 12 - e.clientX;
+      latest = clampPaneWidth(raw, available, overlay);
+      setPaneStored(p => overlay ? { ...p, overlay: latest } : { ...p, docked: latest });
+    };
+    const stop = () => {
+      window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', stop); window.removeEventListener('pointercancel', stop);
+      try { grip.releasePointerCapture(event.pointerId); } catch { /* Already released. */ }
+      paneDrag.current = null;
+      if (latest !== undefined) writePrefs(overlay ? { paneOverlayWidth: latest } : { paneWidth: latest });
+    };
+    paneDrag.current = stop;
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', stop); window.addEventListener('pointercancel', stop);
+  }
   function resize(event: React.PointerEvent<HTMLDivElement>) {
     if (!event.currentTarget.hasPointerCapture(event.pointerId) || !workspace.current) return;
     const rect = workspace.current.getBoundingClientRect();
@@ -371,7 +405,7 @@ export default function LatexStudio() {
       <DocumentViewer build={status?.latest || null} building={!!status?.building} stale={dirty}
         page={page} onPage={setPage} zoom={zoom} onZoom={value => { setZoom(value); writePrefs({ zoom: value }); }} scrollRef={scroll} onSelect={fromPdf} target={pdfTarget} />
     </div><ObjectivesPane open={objectivesOpen} onClose={() => setObjectivesOpen(false)} onSource={openObjectiveSource} onSolution={openObjectiveSolution} />
-    <AssistantPane open={assistantOpen} onClose={()=>{setAssistantOpen(false);writePrefs({ assistant: false });}} path={source.path} document={source.content} selection={selection} onSave={save} onOpen={openFile}
+    <AssistantPane paneWidth={paneWidth} onResizeStart={startPaneResize} open={assistantOpen} onClose={()=>{setAssistantOpen(false);writePrefs({ assistant: false });}} path={source.path} document={source.content} selection={selection} onSave={save} onOpen={openFile}
       onReplace={job=>{if(recovery||switching)throw Error('Resolve the active save or recovery first.');if(job.path!==state.current.path)throw Error('Open '+job.path+' before applying this edit.');if(job.document!==state.current.content)throw Error('The file changed since this review. Compare and merge the proposed text manually.');const first=state.current.content.indexOf(job.selection);if(first<0||state.current.content.indexOf(job.selection,first+1)!==-1)throw Error('The selected passage is missing or repeated. Apply the edit manually.');edit(state.current.content.slice(0,first)+(job.replacement||'')+state.current.content.slice(first+job.selection.length));}}
       onApplyRefine={(round,model)=>{if(recovery||switching||!loaded)throw Error('Resolve the active save or recovery first.');edit(applyRefine(state.current.content,state.current.path,round,model));}}
       onInsert={text=>{if(recovery||switching||!loaded)throw Error('Resolve the active save or recovery first.');const from=Math.min(selection.from,state.current.content.length),to=Math.min(selection.to,state.current.content.length);edit(state.current.content.slice(0,from)+text+state.current.content.slice(to));}} />
