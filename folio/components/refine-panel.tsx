@@ -164,7 +164,7 @@ export function RefinePanel({path, document, selection, effort, onSave, onApply}
             {r.status === 'cancelled' && <span className="refine-status">Cancelled</span>}
             {r.status === 'failed' && <p className="research-error refine-status">{r.error || 'The model failed.'}</p>}
             {r.status === 'complete' && <><Line tokens={tokens} changed={changed} mark="ins" title={r.sentence} applied={isApplied}/>
-              <Button size="sm" variant={isApplied ? 'ghost' : 'outline'} className="refine-apply" disabled={state !== 'ready'} title={state === 'locked' ? 'Undo (⌘Z) to apply a different line' : undefined} onClick={() => apply(name)} aria-label={`Apply ${LABELS[name]}`}>{isApplied ? 'Applied' : 'Apply'}</Button></>}
+              <Button size="sm" variant={isApplied ? 'ghost' : 'outline'} className="refine-apply" disabled={state !== 'ready'} title={state === 'locked' ? 'One line per round. To use another, undo (⌘Z) and select the sentence again' : undefined} onClick={() => apply(name)} aria-label={`Apply ${LABELS[name]}`}>{isApplied ? 'Applied' : 'Apply'}</Button></>}
           </div>
           {r.status === 'complete' && r.warnings.length > 0 && <ul className="refine-warning">{r.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>}
           {r.status === 'complete' && r.note && <small className="refine-note">{r.note}</small>}
