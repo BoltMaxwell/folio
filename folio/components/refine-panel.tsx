@@ -12,11 +12,11 @@ type Selection = {from: number; to: number; text: string};
 export type RefineResult = {status: 'running' | 'complete' | 'failed' | 'cancelled'; model: string; sentence: string; note: string; warnings: string[]; error: string};
 export type Round = {id: string; created: number; path: string; sentence: string; start: number; end: number; paragraph: string;
   paragraph_start: number; instruction: string; effort: string; results: Partial<Record<'sol' | 'opus', RefineResult>>};
-type Choice = 'sol' | 'opus' | 'both';
+export type Choice = 'sol' | 'opus' | 'both';
 
-const LABELS = {sol: 'Sol 6.1', opus: 'Opus 5.5'} as const;
-const CHOICES: [Choice, string][] = [['sol', 'Sol'], ['opus', 'Opus'], ['both', 'Both']];
-const MODELS_KEY = () => 'folio-refine-models:' + currentProject();
+export const LABELS = {sol: 'Sol 6.1', opus: 'Opus 5.5'} as const;
+export const CHOICES: [Choice, string][] = [['sol', 'Sol'], ['opus', 'Opus'], ['both', 'Both']];
+export const MODELS_KEY = () => 'folio-refine-models:' + currentProject();
 const APPLIED_KEY = () => 'folio-refine-applied:' + currentProject();
 type Latest = Round | Record<string, never>;
 
@@ -51,11 +51,10 @@ function Line({tokens, changed, mark, title, applied}: {tokens: Token[]; changed
   </div>;
 }
 
-export function RefinePanel({path, document, selection, effort, onSave, onApply}: {
-  path: string; document: string; selection: Selection; effort: string; onSave: () => Promise<boolean>;
+export function RefinePanel({path, document, selection, effort, choice, onSave, onApply}: {
+  choice: Choice; path: string; document: string; selection: Selection; effort: string; onSave: () => Promise<boolean>;
   onApply: (round: Round, model: string) => void;
 }) {
-  const [choice, setChoice] = useState<Choice>('both');
   const [instruction, setInstruction] = useState('');
   const [round, setRound] = useState<Round | null>(null);
   const [busy, setBusy] = useState(false);
@@ -69,12 +68,10 @@ export function RefinePanel({path, document, selection, effort, onSave, onApply}
   async function load() { const ticket = ++sequence.current; accept(await api<Latest>('refine/latest'), ticket); }
 
   useEffect(() => {
-    try { const saved = localStorage.getItem(MODELS_KEY()); if (saved === 'sol' || saved === 'opus' || saved === 'both') setChoice(saved); } catch { /* Storage unavailable. */ }
     try { const mark = JSON.parse(sessionStorage.getItem(APPLIED_KEY()) || 'null'); if (mark && typeof mark.id === 'string' && typeof mark.model === 'string') setApplied(mark); } catch { /* Storage unavailable. */ }
     void load().catch(e => setError((e as Error).message));
   }, []);
   function markApplied(mark: {id: string; model: string}) { setApplied(mark); try { sessionStorage.setItem(APPLIED_KEY(), JSON.stringify(mark)); } catch { /* Mark lasts this view. */ } }
-  function choose(value: Choice) { setChoice(value); try { localStorage.setItem(MODELS_KEY(), value); } catch { /* Session choice still works. */ } }
 
   const running = !!round && Object.values(round.results).some(r => r?.status === 'running');
   useEffect(() => {
@@ -143,9 +140,6 @@ export function RefinePanel({path, document, selection, effort, onSave, onApply}
   }, [round]);
 
   return <div className="refine-panel">
-    <div className="refine-models" role="group" aria-label="Refine models">
-      {CHOICES.map(([value, label]) => <Button key={value} size="sm" variant="outline" aria-pressed={choice === value} onClick={() => choose(value)}>{label}</Button>)}
-    </div>
     <p className="research-context">{empty ? (regenerate && round ? `Last refined sentence (Old, below) · ${round.path}` : 'Select a sentence in the editor') : `Selected sentence · ${path}`}</p>
     <textarea aria-label="Refine instruction" value={instruction} onChange={e => setInstruction(e.target.value)} placeholder="How should it change? (optional)" rows={2}/>
     <div className="research-actions">

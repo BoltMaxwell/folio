@@ -394,7 +394,7 @@ class RefinerTests(unittest.TestCase):
         self.assertEqual(self.refiner.processes, {})
 
     def test_refine_does_not_block_review_queue(self):
-        self.assistant.store({'id': 'a' * 32, 'status': 'running', 'created': time.time(), 'mode': 'review'})
+        self.assistant.store({'id': 'a' * 32, 'status': 'running', 'created': time.time(), 'mode': 'flow'})
         _, latest = self.run_round()
         self.assertEqual(latest['results']['sol']['status'], 'complete')
         self.assertEqual(self.assistant.jobs()[0]['status'], 'running')

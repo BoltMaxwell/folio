@@ -1,8 +1,7 @@
 # Folio
 
 A local LaTeX writing workspace: source on the left, compiled PDF on the right,
-with paper-specific Codex conversations, optional ChatGPT access, figures,
-references, and Git version history. Each copy uses its owner's accounts.
+with paper-specific review through Codex and Claude, optional ChatGPT access, and Git version history. Each copy uses its owner's accounts.
 
 ## Start Here
 
@@ -51,7 +50,7 @@ Compilation errors retain the last successful PDF and do not discard source.
 
 ## Refine sentence
 
-In the **Review** tab, pick the **Refine sentence** task, select a sentence in the
+In the **Review** pane, pick the **Refine sentence** task, select a sentence in the
 source, and click **Refine**. Folio sends the whole paragraph as context, with your sentence
 marked, and asks for a rewrite of only that sentence. The Sol/Opus/Both toggle
 picks the model: Sol runs through the `codex` CLI and Opus through the `claude`
@@ -67,11 +66,23 @@ you click **Apply** on a version. Only the latest round is kept, in
 `reviews/refine-latest.json` in the paper's `reviews` folder. The pane can be
 dragged wider; the width is remembered per paper.
 
+## Paragraph flow and other review tasks
+
+The **Review** pane has three more tasks, run on your selection, or on the whole
+file if nothing is selected. The same Sol/Opus/Both toggle applies, and with Both the
+answers appear one under the other. Opus gets read-only file tools, so it can open
+the paper's files, figures and any linked research project; like Sol, it cannot change
+them. **Paragraph flow** comments on how
+paragraphs connect and in what order, without rewriting. **Edit & polish** rewrites
+the passage for flow and returns a replacement you compare before applying.
+**Review figure** checks a figure already in the paper and proposes a caption.
+
 ## Accounts, Costs, and Privacy
 
 Folio contains no hosted model service, paid API integration, account login,
 tunnel key, Git remote, or private manuscript. Codex is optional and requires
-your own eligible ChatGPT access. ChatGPT's separate browser conversation can
+your own eligible ChatGPT access; Opus is optional and requires your own signed-in
+`claude` CLI. ChatGPT's separate browser conversation can
 access a paper through your own private tunnel; it is not embedded in the editor.
 
 Folio does not purchase credits or call a model API with an API key. Your provider's
@@ -82,7 +93,7 @@ AI requests share the relevant manuscript context with the selected service.
 
 ChatGPT access starts **off**. When you enable it, requested edits are applied
 automatically with local Git history; stale versions and unsaved drafts are
-protected. Codex proposes edits for acceptance. Keep independent backups.
+protected. Sol and Opus propose edits for acceptance. Keep independent backups.
 Never expose ports 4338 or 4339 publicly, paste credentials into paper text, or
 share your working folder after it contains private content. Generate a clean
 distribution using `python3 scripts/package_clean.py /tmp/folio-share-new`.

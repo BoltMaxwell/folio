@@ -415,10 +415,9 @@ export default function LatexStudio() {
       <DocumentViewer build={status?.latest || null} building={!!status?.building} stale={dirty}
         page={page} onPage={setPage} zoom={zoom} onZoom={value => { setZoom(value); writePrefs({ zoom: value }); }} scrollRef={scroll} onSelect={fromPdf} target={pdfTarget} />
     </div><ObjectivesPane open={objectivesOpen} onClose={() => setObjectivesOpen(false)} onSource={openObjectiveSource} onSolution={openObjectiveSolution} />
-    <AssistantPane paneWidth={paneWidth} paneMax={paneMax} onResizeStart={startPaneResize} onResizeKey={nudgePane} open={assistantOpen} onClose={()=>{setAssistantOpen(false);writePrefs({ assistant: false });}} path={source.path} document={source.content} selection={selection} onSave={save} onOpen={openFile}
+    <AssistantPane paneWidth={paneWidth} paneMax={paneMax} onResizeStart={startPaneResize} onResizeKey={nudgePane} open={assistantOpen} onClose={()=>{setAssistantOpen(false);writePrefs({ assistant: false });}} path={source.path} document={source.content} selection={selection} onSave={save}
       onReplace={job=>{if(recovery||switching)throw Error('Resolve the active save or recovery first.');if(job.path!==state.current.path)throw Error('Open '+job.path+' before applying this edit.');if(job.document!==state.current.content)throw Error('The file changed since this review. Compare and merge the proposed text manually.');const first=state.current.content.indexOf(job.selection);if(first<0||state.current.content.indexOf(job.selection,first+1)!==-1)throw Error('The selected passage is missing or repeated. Apply the edit manually.');edit(state.current.content.slice(0,first)+(job.replacement||'')+state.current.content.slice(first+job.selection.length));}}
-      onApplyRefine={(round,model)=>{if(recovery||switching||!loaded)throw Error('Resolve the active save or recovery first.');edit(applyRefine(state.current.content,state.current.path,round,model));}}
-      onInsert={text=>{if(recovery||switching||!loaded)throw Error('Resolve the active save or recovery first.');const from=Math.min(selection.from,state.current.content.length),to=Math.min(selection.to,state.current.content.length);edit(state.current.content.slice(0,from)+text+state.current.content.slice(to));}} />
+      onApplyRefine={(round,model)=>{if(recovery||switching||!loaded)throw Error('Resolve the active save or recovery first.');edit(applyRefine(state.current.content,state.current.path,round,model));}} />
     </div>
   </main>;
 }
