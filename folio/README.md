@@ -79,6 +79,23 @@ paragraphs connect and in what order, without rewriting. **Edit & polish** rewri
 the passage for flow and returns a replacement you compare before applying.
 **Review figure** checks a figure already in the paper and proposes a caption.
 
+## Line edits
+
+The **Line edits** button in the header replaces the workspace with a full-screen
+review of the open source file. Click **Generate** and Sol, Opus or both read the
+file's prose (not the preamble, comments, figures, tables, captions or lists) and
+suggest light rewrites of the sentences that read choppy or unclear. Each item shows
+the original line with removed words struck through and the suggestion below with
+added words highlighted; click the suggestion to accept it, or **Edit** to change it
+first. Suggestions that use a colon or semicolon, or whose sentence cannot be found
+exactly once in the file, are dropped and counted in the footer. With both models an
+item has a Sol/Opus switch. Your choices are kept in the paper's `line-edits` folder
+until you submit. **Submit** saves the editor, then applies every accepted sentence
+in one save and one history entry, skipping any whose text has changed since
+(marked **Text changed**); it never compiles, but offers **Recompile**.
+**Regenerate undecided** asks again for the items you have not accepted, and
+**Start over** discards the suggestions. A run is stopped after 900 seconds.
+
 ## Accounts, Costs, and Privacy
 
 Folio contains no hosted model service, paid API integration, account login,

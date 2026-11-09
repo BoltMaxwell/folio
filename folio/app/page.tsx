@@ -3,13 +3,14 @@ import { paperFetch, projectUrl, currentProject } from '@/lib/paper-project';
 
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Braces, Check, FileCode2, FileText, Info,
-  Download, ListChecks, LoaderCircle, LockKeyhole, Maximize2, Moon, RefreshCw, Sun, UnfoldVertical } from 'lucide-react';
+  Download, ListChecks, LoaderCircle, LockKeyhole, Maximize2, Moon, PenLine, RefreshCw, Sun, UnfoldVertical } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { LatexEditor } from '@/components/latex-editor';
 import { type Build, type Target } from '@/components/latex-pdf';
 import { DocumentViewer, clampZoom } from '@/components/document-viewer';
 import { ObjectivesPane } from '@/components/objectives-pane';
 import { AssistantPane } from '@/components/assistant-pane';
+import { LineEditsScreen } from '@/components/line-edits';
 import { PaperSwitcher } from '@/components/paper-switcher';
 import { Sparkles } from 'lucide-react';
 import { requestObjectiveSolution } from '@/lib/manual-navigation';
@@ -21,11 +22,11 @@ type Status = { building: boolean; error: string; log: string; latest: Build | n
 type Jump = { path: string; line: number; exact?: boolean; stale?: boolean };
 const BACKUP = () => 'folio-portable-source:' + currentProject() + ':';
 // Per-project UI preferences that survive a reload: the file last open in the editor, whether the assistant pane is
-// shown, the PDF zoom, and where the manuscript was scrolled to. The position is a page and a fraction of that page's
+// shown, whether Line edits is open, the PDF zoom, and where the manuscript was scrolled to. The position is a page and a fraction of that page's
 // height rather than a pixel offset, so it still lands on the same passage at another zoom or pane width.
 const PREFS = () => 'folio-prefs:' + currentProject();
 type Position = { page: number; fraction: number };
-type Prefs = { file?: string; assistant?: boolean; zoom?: number; position?: Position };
+type Prefs = { file?: string; assistant?: boolean; lineEdits?: boolean; zoom?: number; position?: Position };
 const SHEET_INSET = 16; // Pixels between the pane top and a sheet's top when a page is navigated to.
 function positionOf(root: HTMLElement): Position | null {
   const line = root.getBoundingClientRect().top + SHEET_INSET;
@@ -80,6 +81,7 @@ export default function LatexStudio() {
   const [syncBusy, setSyncBusy] = useState(false);
   const [objectivesOpen, setObjectivesOpen] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
+  const [linesOpen, setLinesOpen] = useState(false);
   const [selection, setSelection] = useState({from:0,to:0,text:''});
   const state = useRef({ path: 'manuscript.tex', content: '', saved: '', version: '', loaded: false });
   const saving = useRef<Promise<boolean> | null>(null);
@@ -198,6 +200,7 @@ export default function LatexStudio() {
       const prefs = readPrefs();
       setStatus(current);
       if (typeof prefs.assistant === 'boolean') setAssistantOpen(prefs.assistant);
+      if (typeof prefs.lineEdits === 'boolean') setLinesOpen(prefs.lineEdits);
       if (typeof prefs.zoom === 'number' && Number.isFinite(prefs.zoom)) setZoom(clampZoom(Math.round(prefs.zoom)));
       void openFile(prefs.file && current.files.some(file => file.path === prefs.file) ? prefs.file : current.initialFile);
     }).catch(err => setError((err as Error).message));
@@ -321,6 +324,8 @@ export default function LatexStudio() {
   }
   // Review shares the PDF's slot, so anything that needs the PDF on screen closes it first.
   function showReview(open: boolean) { setAssistantOpen(open); writePrefs({ assistant: open }); }
+  // Line edits covers the whole workspace; the editor stays mounted underneath so saving and reloading keep working.
+  function showLines(open: boolean) { setLinesOpen(open); writePrefs({ lineEdits: open }); }
   function resize(event: React.PointerEvent<HTMLDivElement>) {
     if (!event.currentTarget.hasPointerCapture(event.pointerId) || !workspace.current) return;
     const rect = workspace.current.getBoundingClientRect();
@@ -347,9 +352,9 @@ export default function LatexStudio() {
     if (window.matchMedia('(max-width: 850px)').matches) setObjectivesOpen(false);
   }
   return <main className={`latex-studio ${focus ? 'focus-source' : ''}`}>
-    <header className="studio-header"><div className="wordmark"><span className="logo"><Braces /></span><span>Folio <span className="product">/ LaTeX</span></span></div><PaperSwitcher onSave={save} path={source.path} onReload={()=>openFile(state.current.path)} /><div className="header-actions"><Button variant="ghost" size="icon" aria-label={assistantOpen ? 'Show PDF' : 'Open Review'} title={assistantOpen ? 'Show PDF' : 'Open Review'} onClick={()=>{const next=!assistantOpen;showReview(next);setObjectivesOpen(false);if(next){setMobile('pdf');setFocus(false);}}} aria-expanded={assistantOpen}><Sparkles/></Button><Button variant="ghost" size="icon" className="theme-button" aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} onClick={toggleTheme}>{dark ? <Sun /> : <Moon />}</Button>{status?.latest ? <Button variant="ghost" size="icon" className="theme-button" aria-label={downloadLabel} title={downloadLabel} nativeButton={false} render={<a href={projectUrl(`/latex-api/build/${status.latest.id}/manuscript.pdf?download=1`)} download />}><Download /></Button> : <Button variant="ghost" size="icon" className="theme-button" aria-label={downloadLabel} title={downloadLabel} disabled><Download /></Button>}<Button className="compile-button" onClick={compile} disabled={!loaded || status?.building || !!recovery}><RefreshCw className={status?.building ? 'spinning' : ''} />{status?.building ? 'Compiling' : 'Recompile'}<kbd>⌘ ↵</kbd></Button><Button variant="outline" className="plan-toggle" aria-controls="objectives-pane" aria-expanded={objectivesOpen} aria-label="Publication objectives" title="Publication objectives" onClick={() => setObjectivesOpen(!objectivesOpen)}><ListChecks /><span>Publication objectives</span></Button></div></header>
-    <nav className="mobile-tabs" aria-label="Workspace pane"><button onClick={() => { setMobile('pdf'); showReview(false); }} aria-pressed={mobile === 'pdf' && !assistantOpen}><FileText />PDF</button><button onClick={() => setMobile('source')} aria-pressed={mobile === 'source'}><FileCode2 />Source</button></nav>
-    <div className={`studio-workbench ${objectivesOpen ? 'plan-open' : ''}`}>
+    <header className="studio-header"><div className="wordmark"><span className="logo"><Braces /></span><span>Folio <span className="product">/ LaTeX</span></span></div><PaperSwitcher onSave={save} path={source.path} onReload={()=>openFile(state.current.path)} /><div className="header-actions"><Button variant="ghost" size="icon" aria-label={assistantOpen ? 'Show PDF' : 'Open Review'} title={assistantOpen ? 'Show PDF' : 'Open Review'} onClick={()=>{const next=!assistantOpen;showReview(next);setObjectivesOpen(false);if(next){setMobile('pdf');setFocus(false);}}} aria-expanded={assistantOpen}><Sparkles/></Button><Button variant="ghost" size="icon" className="theme-button" aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} onClick={toggleTheme}>{dark ? <Sun /> : <Moon />}</Button>{status?.latest ? <Button variant="ghost" size="icon" className="theme-button" aria-label={downloadLabel} title={downloadLabel} nativeButton={false} render={<a href={projectUrl(`/latex-api/build/${status.latest.id}/manuscript.pdf?download=1`)} download />}><Download /></Button> : <Button variant="ghost" size="icon" className="theme-button" aria-label={downloadLabel} title={downloadLabel} disabled><Download /></Button>}<Button className="compile-button" onClick={compile} disabled={!loaded || status?.building || !!recovery}><RefreshCw className={status?.building ? 'spinning' : ''} />{status?.building ? 'Compiling' : 'Recompile'}<kbd>⌘ ↵</kbd></Button><Button variant="outline" className="plan-toggle lines-toggle" aria-pressed={linesOpen} aria-label="Line edits" title={linesOpen ? 'Back to the editor' : 'Line edits'} onClick={() => showLines(!linesOpen)}><PenLine /><span>Line edits</span></Button><Button variant="outline" className="plan-toggle" aria-controls="objectives-pane" aria-expanded={objectivesOpen} aria-label="Publication objectives" title="Publication objectives" onClick={() => setObjectivesOpen(!objectivesOpen)}><ListChecks /><span>Publication objectives</span></Button></div></header>
+    <nav className="mobile-tabs" aria-label="Workspace pane"><button onClick={() => { setMobile('pdf'); showReview(false); showLines(false); }} aria-pressed={mobile === 'pdf' && !assistantOpen && !linesOpen}><FileText />PDF</button><button onClick={() => { setMobile('source'); showLines(false); }} aria-pressed={mobile === 'source' && !linesOpen}><FileCode2 />Source</button><button onClick={() => showLines(true)} aria-pressed={linesOpen}><PenLine />Line edits</button></nav>
+    <div className={`studio-workbench ${objectivesOpen ? 'plan-open' : ''} ${linesOpen ? 'lines-open' : ''}`}>
     <div className={`latex-workspace ${assistantOpen ? 'review-open' : ''}`} ref={workspace} data-mobile={mobile} style={{ '--split': `${split}%` } as React.CSSProperties}>
       <section className="source-pane pane" aria-label="LaTeX source">
         <div className="source-heading source-commandbar">
@@ -376,7 +381,8 @@ export default function LatexStudio() {
       <AssistantPane open={assistantOpen} onClose={()=>showReview(false)} path={source.path} document={source.content} selection={selection} onSave={save}
       onReplace={job=>{if(recovery||switching)throw Error('Resolve the active save or recovery first.');if(job.path!==state.current.path)throw Error('Open '+job.path+' before applying this edit.');if(job.document!==state.current.content)throw Error('The file changed since this review. Compare and merge the proposed text manually.');const first=state.current.content.indexOf(job.selection);if(first<0||state.current.content.indexOf(job.selection,first+1)!==-1)throw Error('The selected passage is missing or repeated. Apply the edit manually.');edit(state.current.content.slice(0,first)+(job.replacement||'')+state.current.content.slice(first+job.selection.length));}}
       onApplyRefine={(round,model)=>{if(recovery||switching||!loaded)throw Error('Resolve the active save or recovery first.');edit(applyRefine(state.current.content,state.current.path,round,model));}} />
-    </div><ObjectivesPane open={objectivesOpen} onClose={() => setObjectivesOpen(false)} onSource={openObjectiveSource} onSolution={openObjectiveSolution} />
+    </div>{linesOpen && loaded && <LineEditsScreen path={source.path} files={status?.files || []} onOpenFile={path => openFile(path)} onSave={save}
+      onSubmitted={path => { if (path === state.current.path) void openFile(path); }} onCompile={() => void compile()} />}<ObjectivesPane open={objectivesOpen} onClose={() => setObjectivesOpen(false)} onSource={openObjectiveSource} onSolution={openObjectiveSolution} />
     </div>
   </main>;
 }
