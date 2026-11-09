@@ -11,9 +11,9 @@ FILES = '''THIRD_PARTY.md .gitignore
 .oxfmtrc.json .oxlintrc.json components.json package.json package-lock.json
 tsconfig.json next-env.d.ts next.config.ts vite.config.ts requirements.txt
 requirements-connector.txt folio_config.py latex_server.py objectives_store.py launch_latex_studio.py
-assistant_store.py refine_store.py connector_store.py folio_mcp.py paper_projects.py paper_versions.py
+assistant_store.py refine_store.py line_edits.py connector_store.py folio_mcp.py paper_projects.py paper_versions.py
 test_latex_server.py test_objectives.py test_objectives_http.py
-test_assistant.py test_connector.py test_paper_projects.py test_package.py test_refine.py
+test_assistant.py test_connector.py test_paper_projects.py test_package.py test_refine.py test_line_edits.py
 lib/utils.ts lib/manual-navigation.ts lib/paper-project.ts lib/refine.ts lib/refine.test.ts public/favicon.svg
 scripts/build_synctex.py scripts/prime_tex_cache.py scripts/prepare_solution_manual.py
 scripts/check_native.py scripts/package_clean.py scripts/connect_chatgpt.py

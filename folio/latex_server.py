@@ -25,6 +25,7 @@ from pypdf import PdfReader
 from objectives_store import Objectives
 from assistant_store import Assistant
 from refine_store import Refiner
+from line_edits import LineEdits
 from folio_config import ROOT, WORKSPACE, DEFAULT_EDITABLE, INITIAL_FILE, FRONTEND_PORT, API_PORT, executable
 
 RUNTIME = ROOT / '.folio' / hashlib.sha256(str(WORKSPACE).encode()).hexdigest()[:16]
@@ -454,6 +455,7 @@ def pdf_filename(name):
 def handler(workspace):
     assistant = Assistant(workspace)
     refiner = Refiner(workspace, assistant)
+    line_edits = LineEdits(workspace, assistant)
     from connector_store import Connector
     connector = Connector(workspace, assistant)
     class Handler(BaseHTTPRequestHandler):
@@ -490,6 +492,8 @@ def handler(workspace):
                     self.json(assistant.jobs())
                 elif path == '/latex-api/refine/latest':
                     self.json(refiner.latest())
+                elif path == '/latex-api/line-edits':
+                    self.json(line_edits.session(query['path'][0]))
                 elif path == '/latex-api/assistant/transcript':
                     self.send(assistant.transcript(query['conversation'][0]), 'text/markdown; charset=utf-8')
                 elif path == '/latex-api/connector/status':
@@ -550,6 +554,9 @@ def handler(workspace):
                     self.json(refiner.start(body))
                 elif self.path == '/latex-api/refine/cancel':
                     self.json(refiner.cancel())
+                elif self.path.startswith('/latex-api/line-edits/') and \
+                        (action := self.path.rsplit('/', 1)[1]) in ('start', 'cancel', 'decide', 'submit', 'discard'):
+                    self.json(getattr(line_edits, action)(body))
                 elif self.path == '/latex-api/connector/configure':
                     self.json(connector.configure(body['enabled']))
                 elif self.path == '/latex-api/connector/editor':

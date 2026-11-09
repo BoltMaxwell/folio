@@ -105,6 +105,9 @@ if mode == 'empty':
 if mode == 'marked':
     sentence = '<<<SENTENCE>>>' + sentence
 out = {{'sentence': sentence, 'note': 'tightened'}}
+items = os.environ.get('FAKE_ITEMS_' + KIND, os.environ.get('FAKE_ITEMS'))
+if items is not None:
+    out = {{'items': json.loads(items)}}
 if KIND == 'codex':
     with open(args[args.index('-o') + 1], 'w') as f:
         f.write(json.dumps(out))
