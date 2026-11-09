@@ -446,6 +446,11 @@ class LocalHTTPServer(ThreadingHTTPServer):
         self.server_name, self.server_port = 'localhost', self.server_address[1]
 
 
+def pdf_filename(name):
+    """A paper's name as a filename that is safe inside a Content-Disposition header."""
+    return (re.sub(r'[^A-Za-z0-9._-]+', '-', str(name)).strip('-.') or 'manuscript') + '.pdf'
+
+
 def handler(workspace):
     assistant = Assistant(workspace)
     refiner = Refiner(workspace, assistant)
@@ -509,7 +514,8 @@ def handler(workspace):
                 elif match := re.fullmatch(r'/latex-api/build/([a-f0-9]{32})/page/(\d+)\.png', path):
                     self.send(workspace.page(match[1], int(match[2])).read_bytes(), 'image/png', cache=True)
                 elif match := re.fullmatch(r'/latex-api/build/([a-f0-9]{32})/manuscript\.pdf', path):
-                    self.send((workspace.build(match[1]) / 'output/main.pdf').read_bytes(), 'application/pdf', cache=True)
+                    self.send((workspace.build(match[1]) / 'output/main.pdf').read_bytes(), 'application/pdf', cache=True,
+                              download=pdf_filename(getattr(workspace, 'project_name', 'manuscript')) if 'download' in query else None)
                 else:
                     self.json({'error': 'Not found.'}, 404)
             except (ValueError, KeyError, IndexError) as error:

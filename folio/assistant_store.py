@@ -276,7 +276,7 @@ class Assistant:
             f"Paper: {getattr(self.workspace, 'project_name', 'Manuscript')} (ID: {getattr(self.workspace, 'project_id', 'default')}). "
             f"Target journal: {getattr(self.workspace, 'journal', 'Experiments in Fluids')}. Keep this paper separate from every other project. Preserve scientific meaning, units, labels and citations. "
             'Return response in Markdown. For editing tasks, including a chat message that explicitly asks for editing, return a full replacement for the selected passage in replacement; '
-            'otherwise replacement must be empty. Flow tasks comment on how the paragraphs connect and in what order, identifying each paragraph by its opening words, and do not rewrite. Edit tasks rewrite for flow between and within paragraphs. '
+            'otherwise replacement must be empty. Flow tasks comment on how the paragraphs connect and in what order, identifying each paragraph by its opening words, and do not rewrite. Edit tasks rewrite for flow between and within paragraphs, return the rewrite in replacement and leave response empty; use response only to say why if you could not rewrite. '
             'Figure tasks inspect the supplied figure, explain specific formatting fixes and suggest an accurate caption. '
             '\nResearch context for this paper (not manuscript prose):\n' + json.dumps(job.get('research', {})) +
             '\nRead the linked research project and source index when the request concerns methods or results. '

@@ -8,7 +8,7 @@ import urllib.request
 
 from assistant_store import Assistant
 from connector_store import Connector
-from latex_server import Workspace, LocalHTTPServer
+from latex_server import Workspace, LocalHTTPServer, pdf_filename
 from folio_config import DEFAULT_EDITABLE as EDITABLE
 from paper_projects import Projects, project_handler
 
@@ -95,6 +95,34 @@ class PaperProjectTests(unittest.TestCase):
             server.shutdown()
             server.server_close()
             worker.join()
+
+    def test_pdf_route_downloads_under_the_paper_name_only_when_asked(self):
+        with patch.object(Workspace, 'compile'):
+            new = self.projects.create('Second paper')
+        build = Path(self.temp.name) / 'fake-build'
+        (build / 'output').mkdir(parents=True)
+        (build / 'output' / 'main.pdf').write_bytes(b'%PDF-test')
+        server = LocalHTTPServer(('127.0.0.1', 0), project_handler(self.projects))
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        try:
+            url = f"http://127.0.0.1:{server.server_port}/latex-api/p/{new['id']}/build/{'a' * 32}/manuscript.pdf"
+            with patch.object(Workspace, 'build', return_value=build):
+                with urllib.request.urlopen(url) as r:
+                    self.assertIsNone(r.headers['Content-Disposition'])
+                with urllib.request.urlopen(url + '?download=1') as r:
+                    self.assertEqual(r.headers['Content-Disposition'], 'attachment; filename="Second-paper.pdf"')
+                    self.assertEqual(r.headers['Content-Type'], 'application/pdf')
+                    self.assertEqual(r.read(), b'%PDF-test')
+        finally:
+            server.shutdown()
+            server.server_close()
+            worker.join()
+
+    def test_pdf_filename_cannot_break_out_of_the_header(self):
+        self.assertEqual(pdf_filename('A "paper"\r\nX-Evil: 1'), 'A-paper-X-Evil-1.pdf')
+        self.assertEqual(pdf_filename('../../etc'), 'etc.pdf')
+        self.assertEqual(pdf_filename('流れ'), 'manuscript.pdf')
 
     def test_configured_initial_paper_and_existing_registry(self):
         with patch.dict('paper_projects.CONFIG', {'initial_project': {

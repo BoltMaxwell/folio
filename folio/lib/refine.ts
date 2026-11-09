@@ -257,11 +257,3 @@ export function applyRefine(content: string, path: string, round: ApplyRound, mo
   if (!text) throw Error('This model has no finished sentence to apply.');
   return content.slice(0, at) + text + content.slice(at + round.sentence.length);
 }
-
-export const PANE_MIN = 390;
-// Width of the assistant pane: at least 390 px; docked it leaves 360 px for editor plus PDF, in overlay it may fill the viewport less 24 px.
-export function clampPaneWidth(px: number, available: number, overlay: boolean): number {
-  const max = overlay ? available - 24 : available - 360;
-  if (max < PANE_MIN) return Math.min(PANE_MIN, available - 24);
-  return Math.max(PANE_MIN, Math.min(px, max));
-}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {paragraphAround, renderTokens, diffTokens, locateSentence, utf16ToCodePoint, codePointToUtf16, applyRefine, applyState, clampPaneWidth, refineTarget} from './refine.ts';
+import {paragraphAround, renderTokens, diffTokens, locateSentence, utf16ToCodePoint, codePointToUtf16, applyRefine, applyState, refineTarget} from './refine.ts';
 
 test('paragraph stops at blank lines', () => {
   const doc = 'A.\n\nB one. B two.\n\nC.'; const i = doc.indexOf('B two');
@@ -65,14 +65,6 @@ test('applyRefine replaces at code-point offsets and refuses with the author-fac
   assert.throws(() => applyRefine(doc, 'other.tex', round, 'sol'), {message: 'Open main.tex before applying this edit.'});
   assert.throws(() => applyRefine('gone', 'main.tex', round, 'sol'), {message: 'The sentence changed since the request; edit it by hand or refine again.'});
   assert.throws(() => applyRefine(doc, 'main.tex', round, 'opus'), {message: 'This model has no finished sentence to apply.'});
-});
-
-test('clampPaneWidth keeps 390 min and 360 for editor+PDF', () => {
-  assert.equal(clampPaneWidth(200, 1600, false), 390);
-  assert.equal(clampPaneWidth(1500, 1600, false), 1240);
-  assert.equal(clampPaneWidth(1500, 1200, true), 1176);
-  assert.equal(clampPaneWidth(800, 700, false), 390);
-  assert.equal(clampPaneWidth(800, 400, true), 376);
 });
 
 test('refineTarget trims whitespace off the selection and keeps it inside its paragraph', () => {

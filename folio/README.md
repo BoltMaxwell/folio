@@ -50,7 +50,9 @@ Compilation errors retain the last successful PDF and do not discard source.
 
 ## Refine sentence
 
-In the **Review** pane, pick the **Refine sentence** task, select a sentence in the
+The **Review** pane takes the PDF's place while it is open; the sparkle button in the
+header switches between them, and the button beside the night mode toggle downloads
+the last compiled PDF. In the **Review** pane, pick the **Refine sentence** task, select a sentence in the
 source, and click **Refine**. Folio sends the whole paragraph as context, with your sentence
 marked, and asks for a rewrite of only that sentence. The Sol/Opus/Both toggle
 picks the model: Sol runs through the `codex` CLI and Opus through the `claude`

@@ -282,6 +282,12 @@ class ModelChoiceTests(unittest.TestCase):
         self.assertIn('Some passage', call['stdin'])
         self.assertIn('Whole file', call['stdin'])
 
+    def test_edit_tasks_ask_for_the_rewrite_without_commentary(self):
+        self.assistant.start(self.request(mode='edit'))
+        self.settled(2)
+        for call in self.calls().values():
+            self.assertIn('return the rewrite in replacement and leave response empty', call['stdin'])
+
     def test_opus_is_told_where_the_figure_is_and_sol_gets_it_as_an_image(self):
         self.assistant.start(self.request(mode='figure', figure='figures/a.png'))
         self.settled(2)

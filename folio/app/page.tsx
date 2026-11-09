@@ -3,7 +3,7 @@ import { paperFetch, projectUrl, currentProject } from '@/lib/paper-project';
 
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Braces, Check, FileCode2, FileText, Info,
-  ListChecks, LoaderCircle, LockKeyhole, Maximize2, Moon, RefreshCw, Sun, UnfoldVertical } from 'lucide-react';
+  Download, ListChecks, LoaderCircle, LockKeyhole, Maximize2, Moon, RefreshCw, Sun, UnfoldVertical } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { LatexEditor } from '@/components/latex-editor';
 import { type Build, type Target } from '@/components/latex-pdf';
@@ -13,7 +13,7 @@ import { AssistantPane } from '@/components/assistant-pane';
 import { PaperSwitcher } from '@/components/paper-switcher';
 import { Sparkles } from 'lucide-react';
 import { requestObjectiveSolution } from '@/lib/manual-navigation';
-import { applyRefine, clampPaneWidth, PANE_MIN } from '@/lib/refine';
+import { applyRefine } from '@/lib/refine';
 
 type SourceFile = { path: string; label: string };
 type Source = { path: string; content: string; version: string; projectRevision?: string; files?: SourceFile[] };
@@ -25,7 +25,7 @@ const BACKUP = () => 'folio-portable-source:' + currentProject() + ':';
 // height rather than a pixel offset, so it still lands on the same passage at another zoom or pane width.
 const PREFS = () => 'folio-prefs:' + currentProject();
 type Position = { page: number; fraction: number };
-type Prefs = { file?: string; assistant?: boolean; zoom?: number; position?: Position; paneWidth?: number; paneOverlayWidth?: number };
+type Prefs = { file?: string; assistant?: boolean; zoom?: number; position?: Position };
 const SHEET_INSET = 16; // Pixels between the pane top and a sheet's top when a page is navigated to.
 function positionOf(root: HTMLElement): Position | null {
   const line = root.getBoundingClientRect().top + SHEET_INSET;
@@ -69,9 +69,6 @@ export default function LatexStudio() {
   const [dark, setDark] = useState(false);
   const [page, setPage] = useState(1);
   const [zoom, setZoom] = useState(100);
-  const [paneStored, setPaneStored] = useState<{ docked?: number; overlay?: number }>({});
-  const [paneView, setPaneView] = useState({ overlay: false, parent: 0, viewport: 0 });
-  const paneDrag = useRef<(() => void) | null>(null);
   const [split, setSplit] = useState(50);
   const [logs, setLogs] = useState(false);
   const [focus, setFocus] = useState(false);
@@ -82,7 +79,7 @@ export default function LatexStudio() {
   const [recovery, setRecovery] = useState<Source | null>(null);
   const [syncBusy, setSyncBusy] = useState(false);
   const [objectivesOpen, setObjectivesOpen] = useState(false);
-  const [assistantOpen, setAssistantOpen] = useState(true);
+  const [assistantOpen, setAssistantOpen] = useState(false);
   const [selection, setSelection] = useState({from:0,to:0,text:''});
   const state = useRef({ path: 'manuscript.tex', content: '', saved: '', version: '', loaded: false });
   const saving = useRef<Promise<boolean> | null>(null);
@@ -201,8 +198,6 @@ export default function LatexStudio() {
       const prefs = readPrefs();
       setStatus(current);
       if (typeof prefs.assistant === 'boolean') setAssistantOpen(prefs.assistant);
-      const finite = (v: unknown) => typeof v === 'number' && Number.isFinite(v) ? v : undefined;
-      setPaneStored({ docked: finite(prefs.paneWidth), overlay: finite(prefs.paneOverlayWidth) });
       if (typeof prefs.zoom === 'number' && Number.isFinite(prefs.zoom)) setZoom(clampZoom(Math.round(prefs.zoom)));
       void openFile(prefs.file && current.files.some(file => file.path === prefs.file) ? prefs.file : current.initialFile);
     }).catch(err => setError((err as Error).message));
@@ -315,7 +310,7 @@ export default function LatexStudio() {
     setSyncBusy(true);
     try {
       const target = await api<Target & { stale: boolean }>(`forward?build=${status.latest.id}&path=${encodeURIComponent(source.path)}&line=${cursor.line}`);
-      setPdfTarget({ ...target, token: Date.now() }); setPage(target.page); setMobile('pdf'); setFocus(false);
+      setPdfTarget({ ...target, token: Date.now() }); setPage(target.page); setMobile('pdf'); setFocus(false); showReview(false);
       setNotice(target.stale ? 'Showing this passage in the last compiled PDF.' : 'Source location highlighted in the PDF.');
     } catch (err) { setNotice((err as Error).message); }
     finally { setSyncBusy(false); }
@@ -324,45 +319,8 @@ export default function LatexStudio() {
     setDark(!dark);
     try { localStorage.setItem('folio-latex-theme-v3', dark ? 'light' : 'dark'); } catch { /* Session preference still works. */ }
   }
-  useEffect(() => {
-    const measure = () => setPaneView({ overlay: window.matchMedia('(max-width:1400px)').matches, parent: workspace.current?.parentElement?.clientWidth ?? 0, viewport: window.innerWidth });
-    measure(); window.addEventListener('resize', measure);
-    return () => { window.removeEventListener('resize', measure); paneDrag.current?.(); };
-  }, [assistantOpen, objectivesOpen]);
-  const paneAvailable = paneView.overlay ? paneView.viewport : paneView.parent;
-  const paneWidth = paneAvailable ? clampPaneWidth((paneView.overlay ? paneStored.overlay : paneStored.docked) ?? (paneView.overlay ? 400 : PANE_MIN), paneAvailable, paneView.overlay) : undefined;
-  const paneMax = paneAvailable ? clampPaneWidth(Infinity, paneAvailable, paneView.overlay) : undefined;
-  // Keyboard resize of the pane grip (ArrowLeft widens, ArrowRight narrows), like the source/PDF splitter.
-  function nudgePane(delta: number) {
-    if (!paneAvailable || paneWidth === undefined) return;
-    const next = clampPaneWidth(paneWidth + delta, paneAvailable, paneView.overlay);
-    setPaneStored(p => paneView.overlay ? { ...p, overlay: next } : { ...p, docked: next });
-    writePrefs(paneView.overlay ? { paneOverlayWidth: next } : { paneWidth: next });
-  }
-  function startPaneResize(event: React.PointerEvent<HTMLDivElement>) {
-    const grip = event.currentTarget, parent = workspace.current?.parentElement, pane = grip.parentElement;
-    if (!parent || !pane || event.button > 0) return;
-    event.preventDefault(); paneDrag.current?.();
-    grip.setPointerCapture(event.pointerId);
-    const overlay = window.matchMedia('(max-width:1400px)').matches;
-    // The pane's right edge stays put while it is resized, so the width is that edge less the cursor in both modes.
-    const right = pane.getBoundingClientRect().right;
-    let latest: number | undefined;
-    const move = (e: PointerEvent) => {
-      const available = overlay ? window.innerWidth : parent.clientWidth;
-      const raw = right - e.clientX;
-      latest = clampPaneWidth(raw, available, overlay);
-      setPaneStored(p => overlay ? { ...p, overlay: latest } : { ...p, docked: latest });
-    };
-    const stop = () => {
-      window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', stop); window.removeEventListener('pointercancel', stop);
-      try { grip.releasePointerCapture(event.pointerId); } catch { /* Already released. */ }
-      paneDrag.current = null;
-      if (latest !== undefined) writePrefs(overlay ? { paneOverlayWidth: latest } : { paneWidth: latest });
-    };
-    paneDrag.current = stop;
-    window.addEventListener('pointermove', move); window.addEventListener('pointerup', stop); window.addEventListener('pointercancel', stop);
-  }
+  // Review shares the PDF's slot, so anything that needs the PDF on screen closes it first.
+  function showReview(open: boolean) { setAssistantOpen(open); writePrefs({ assistant: open }); }
   function resize(event: React.PointerEvent<HTMLDivElement>) {
     if (!event.currentTarget.hasPointerCapture(event.pointerId) || !workspace.current) return;
     const rect = workspace.current.getBoundingClientRect();
@@ -373,6 +331,7 @@ export default function LatexStudio() {
     return match ? [{ title: match[2], line: index + 1 }] : [];
   });
   const dirty = saveStatus !== 'Saved' || status?.latest?.revision !== status?.projectRevision;
+  const downloadLabel = !status?.latest ? 'Download PDF (compile first)' : dirty ? 'Download PDF (last compile, older than your edits)' : 'Download PDF';
   async function openObjectiveSource(target: { path: string; line: number; needle?: string }) {
     if (!(await openFile(target.path))) return false;
     const index = target.needle ? state.current.content.split('\n').findIndex(line => line.includes(target.needle!)) : -1;
@@ -384,20 +343,20 @@ export default function LatexStudio() {
   }
   function openObjectiveSolution(id: string) {
     if (!requestObjectiveSolution(id)) return;
-    setMobile('pdf'); setFocus(false);
+    setMobile('pdf'); setFocus(false); showReview(false);
     if (window.matchMedia('(max-width: 850px)').matches) setObjectivesOpen(false);
   }
   return <main className={`latex-studio ${focus ? 'focus-source' : ''}`}>
-    <header className="studio-header"><div className="wordmark"><span className="logo"><Braces /></span><span>Folio <span className="product">/ LaTeX</span></span></div><PaperSwitcher onSave={save} path={source.path} onReload={()=>openFile(state.current.path)} /><div className="header-actions"><Button variant="ghost" size="icon" aria-label="Document chat" title="Document chat" onClick={()=>{setAssistantOpen(!assistantOpen);writePrefs({ assistant: !assistantOpen });setObjectivesOpen(false);}} aria-expanded={assistantOpen}><Sparkles/></Button><Button variant="ghost" size="icon" className="theme-button" aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} onClick={toggleTheme}>{dark ? <Sun /> : <Moon />}</Button><Button className="compile-button" onClick={compile} disabled={!loaded || status?.building || !!recovery}><RefreshCw className={status?.building ? 'spinning' : ''} />{status?.building ? 'Compiling' : 'Recompile'}<kbd>⌘ ↵</kbd></Button><Button variant="outline" className="plan-toggle" aria-controls="objectives-pane" aria-expanded={objectivesOpen} aria-label="Publication objectives" title="Publication objectives" onClick={() => setObjectivesOpen(!objectivesOpen)}><ListChecks /><span>Publication objectives</span></Button></div></header>
-    <nav className="mobile-tabs" aria-label="Workspace pane"><button onClick={() => setMobile('pdf')} aria-pressed={mobile === 'pdf'}><FileText />PDF</button><button onClick={() => setMobile('source')} aria-pressed={mobile === 'source'}><FileCode2 />Source</button></nav>
+    <header className="studio-header"><div className="wordmark"><span className="logo"><Braces /></span><span>Folio <span className="product">/ LaTeX</span></span></div><PaperSwitcher onSave={save} path={source.path} onReload={()=>openFile(state.current.path)} /><div className="header-actions"><Button variant="ghost" size="icon" aria-label={assistantOpen ? 'Show PDF' : 'Open Review'} title={assistantOpen ? 'Show PDF' : 'Open Review'} onClick={()=>{const next=!assistantOpen;showReview(next);setObjectivesOpen(false);if(next){setMobile('pdf');setFocus(false);}}} aria-expanded={assistantOpen}><Sparkles/></Button><Button variant="ghost" size="icon" className="theme-button" aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} onClick={toggleTheme}>{dark ? <Sun /> : <Moon />}</Button>{status?.latest ? <Button variant="ghost" size="icon" className="theme-button" aria-label={downloadLabel} title={downloadLabel} nativeButton={false} render={<a href={projectUrl(`/latex-api/build/${status.latest.id}/manuscript.pdf?download=1`)} download />}><Download /></Button> : <Button variant="ghost" size="icon" className="theme-button" aria-label={downloadLabel} title={downloadLabel} disabled><Download /></Button>}<Button className="compile-button" onClick={compile} disabled={!loaded || status?.building || !!recovery}><RefreshCw className={status?.building ? 'spinning' : ''} />{status?.building ? 'Compiling' : 'Recompile'}<kbd>⌘ ↵</kbd></Button><Button variant="outline" className="plan-toggle" aria-controls="objectives-pane" aria-expanded={objectivesOpen} aria-label="Publication objectives" title="Publication objectives" onClick={() => setObjectivesOpen(!objectivesOpen)}><ListChecks /><span>Publication objectives</span></Button></div></header>
+    <nav className="mobile-tabs" aria-label="Workspace pane"><button onClick={() => { setMobile('pdf'); showReview(false); }} aria-pressed={mobile === 'pdf' && !assistantOpen}><FileText />PDF</button><button onClick={() => setMobile('source')} aria-pressed={mobile === 'source'}><FileCode2 />Source</button></nav>
     <div className={`studio-workbench ${objectivesOpen ? 'plan-open' : ''}`}>
-    <div className="latex-workspace" ref={workspace} data-mobile={mobile} style={{ '--split': `${split}%` } as React.CSSProperties}>
+    <div className={`latex-workspace ${assistantOpen ? 'review-open' : ''}`} ref={workspace} data-mobile={mobile} style={{ '--split': `${split}%` } as React.CSSProperties}>
       <section className="source-pane pane" aria-label="LaTeX source">
         <div className="source-heading source-commandbar">
           <div className="file-selector"><FileCode2 /><select aria-label="Choose manuscript source file" title={source.path} value={source.path} disabled={switching || !!recovery} onChange={event => void openFile(event.target.value)}>{(status?.files.some(file => file.path === source.path) ? status.files : [...(status?.files || []), { path: source.path, label: source.path }]).map(file => <option key={file.path} value={file.path} title={file.path}>{file.label}</option>)}</select></div>
           <select className="section-select" value="" aria-label="Jump to section in source" title="Jump to section" disabled={!outline.length || !!recovery} onChange={event => setJump({ line: Number(event.target.value), token: Date.now() })}><option value="" disabled>Section...</option>{outline.map(section => <option key={section.line} value={section.line}>{section.title}</option>)}</select>
           <Button variant="ghost" className="find-pdf" aria-label="Find source location in PDF" title="Find source location in PDF" onClick={toPdf} disabled={!status?.latest || syncBusy || !!recovery}><UnfoldVertical /><span>Find in PDF</span></Button>
-          <Button size="icon" variant="ghost" aria-label={focus ? 'Show PDF pane' : 'Focus source editor'} title={focus ? 'Show PDF pane' : 'Focus source editor'} onClick={() => setFocus(!focus)}><Maximize2 /></Button>
+          <Button size="icon" variant="ghost" aria-label={focus ? (assistantOpen ? 'Show Review pane' : 'Show PDF pane') : 'Focus source editor'} title={focus ? (assistantOpen ? 'Show Review pane' : 'Show PDF pane') : 'Focus source editor'} onClick={() => setFocus(!focus)}><Maximize2 /></Button>
         </div>
       {error && <div className="notice error-notice"><p>{error}</p><button onClick={() => void save()}>Retry save</button><button onClick={() => void refresh()}>Reconnect</button></div>}
       {recovery && <div className="notice"><p>This browser has unsaved text for {source.path}.</p><button onClick={() => { const text = recovery.content; setRecovery(null); state.current.content = text; setSource(previous => ({ ...previous, content: text })); setSaveStatus('Unsaved changes'); retain(text); }}>Recover my text</button><button onClick={() => { localStorage.removeItem(BACKUP() + source.path); setRecovery(null); }}>Use saved source</button></div>}
@@ -414,10 +373,10 @@ export default function LatexStudio() {
       <div className="splitter" role="separator" aria-label="Resize source and PDF panes" aria-orientation="vertical" aria-valuenow={Math.round(split)} aria-valuemin={28} aria-valuemax={68} tabIndex={0} onPointerDown={event => event.currentTarget.setPointerCapture(event.pointerId)} onPointerMove={resize} onKeyDown={event => { if (event.key === 'ArrowLeft') setSplit(Math.max(28, split - 2)); if (event.key === 'ArrowRight') setSplit(Math.min(68, split + 2)); }}><span /></div>
       <DocumentViewer build={status?.latest || null} building={!!status?.building} stale={dirty}
         page={page} onPage={setPage} zoom={zoom} onZoom={value => { setZoom(value); writePrefs({ zoom: value }); }} scrollRef={scroll} onSelect={fromPdf} target={pdfTarget} />
-    </div><ObjectivesPane open={objectivesOpen} onClose={() => setObjectivesOpen(false)} onSource={openObjectiveSource} onSolution={openObjectiveSolution} />
-    <AssistantPane paneWidth={paneWidth} paneMax={paneMax} onResizeStart={startPaneResize} onResizeKey={nudgePane} open={assistantOpen} onClose={()=>{setAssistantOpen(false);writePrefs({ assistant: false });}} path={source.path} document={source.content} selection={selection} onSave={save}
+      <AssistantPane open={assistantOpen} onClose={()=>showReview(false)} path={source.path} document={source.content} selection={selection} onSave={save}
       onReplace={job=>{if(recovery||switching)throw Error('Resolve the active save or recovery first.');if(job.path!==state.current.path)throw Error('Open '+job.path+' before applying this edit.');if(job.document!==state.current.content)throw Error('The file changed since this review. Compare and merge the proposed text manually.');const first=state.current.content.indexOf(job.selection);if(first<0||state.current.content.indexOf(job.selection,first+1)!==-1)throw Error('The selected passage is missing or repeated. Apply the edit manually.');edit(state.current.content.slice(0,first)+(job.replacement||'')+state.current.content.slice(first+job.selection.length));}}
       onApplyRefine={(round,model)=>{if(recovery||switching||!loaded)throw Error('Resolve the active save or recovery first.');edit(applyRefine(state.current.content,state.current.path,round,model));}} />
+    </div><ObjectivesPane open={objectivesOpen} onClose={() => setObjectivesOpen(false)} onSource={openObjectiveSource} onSolution={openObjectiveSolution} />
     </div>
   </main>;
 }
