@@ -93,7 +93,10 @@ function findClose(src: string, from: number, close: string): number {
   return -1;
 }
 
-export function renderTokens(src: string): Token[] {
+export type RenderOptions = {citeChip?: boolean; macros?: Record<string, string>};
+const MACRO_DEPTH = 4;
+
+export function renderTokens(src: string, opts: RenderOptions = {}, depth = 0): Token[] {
   const tokens: Token[] = [];
   let html = '';
   let key = '';
@@ -145,7 +148,13 @@ export function renderTokens(src: string): Token[] {
             const e = groupEnd(s, j);
             const body = s.slice(j + 1, e < 0 ? s.length : e - 1);
             const keys = body.split(',').map(k => k.trim()).filter(Boolean);
-            add(`[${keys.join(', ')}]`, styles);
+            if (opts.citeChip && CITE.test(name)) {
+              const chip = `[${keys.length} ref${keys.length === 1 ? '' : 's'}]`;
+              add('', styles, `<span class="cite-chip" title="${esc(keys.join(', '))}">${chip}</span>`,
+                `\\${m[0]}{${keys.join(',')}}`);
+            } else {
+              add(`[${keys.join(', ')}]`, styles);
+            }
             i = e < 0 ? s.length : e; continue;
           }
           add('\\' + m[0], styles); i = j; continue;
@@ -156,6 +165,13 @@ export function renderTokens(src: string): Token[] {
           const st = STYLE_CMDS[name];
           run(body, st ? [...styles, st] : styles);
           i = e < 0 ? s.length : e; continue;
+        }
+        const body = opts.macros && Object.hasOwn(opts.macros, name) ? opts.macros[name] : undefined;
+        if (body !== undefined && depth < MACRO_DEPTH) {
+          const inner = renderTokens(body, opts, depth + 1).map((t, k) => (k && t.space ? ' ' : '') + t.html).join('');
+          add('', styles, `<span class="tex-macro-body">${inner}</span>`, '\\' + m[0]);
+          i = j;
+          continue;
         }
         // bare macro: muted monospace (styled by .tex-macro in app/research.css)
         add('', styles, `<span class="tex-macro">${esc('\\' + m[0])}</span>`, '\\' + m[0]);
