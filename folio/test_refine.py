@@ -393,6 +393,13 @@ class RefinerTests(unittest.TestCase):
         self.assertIn('No answer within', latest['results']['opus']['error'])
         self.assertEqual(self.refiner.processes, {})
 
+    def test_run_cli_timeout_parameter(self):
+        os.environ['MODE'] = 'sleep'
+        with self.assertRaises(ValueError) as caught:
+            refine_store.run_cli(self.assistant, 'opus', 'claude-opus-5-5', 'high', 'S', 'P', OUTPUT_SCHEMA,
+                                 lambda proc: None, timeout=1)
+        self.assertIn('within 1 s', str(caught.exception))
+
     def test_refine_does_not_block_review_queue(self):
         self.assistant.store({'id': 'a' * 32, 'status': 'running', 'created': time.time(), 'mode': 'flow'})
         _, latest = self.run_round()

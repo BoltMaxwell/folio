@@ -213,61 +213,83 @@ class Refiner:
         """Run one CLI from an empty scratch directory and return its parsed {sentence, note}."""
         prompt = build_prompt(current['paragraph'], current['start'] - current['paragraph_start'],
                               current['sentence'], current['instruction'])
-        effort = current['effort']
-        with tempfile.TemporaryDirectory(prefix='folio-refine-') as scratch:
-            scratch = Path(scratch)
-            work = scratch / 'work'
-            work.mkdir()
-            env = {k: v for k, v in os.environ.items() if k not in STRIP_ENV}
-            if name == 'sol':
-                account = self.assistant.account() if self.assistant.codex else {'connected': False, 'message': 'Install Codex and sign in with ChatGPT.'}
-                if not account['connected']:
-                    raise ValueError(account['message'])
-                schema, output = scratch / 'schema.json', scratch / 'result.json'
-                schema.write_text(json.dumps(OUTPUT_SCHEMA))
-                cmd = [self.assistant.codex, '-m', current['results'][name]['model'], '-a', 'never', '--sandbox', 'read-only',
-                       '-c', 'forced_login_method="chatgpt"', '-c', 'model_reasoning_effort=' + json.dumps(effort),
-                       '-C', str(work), 'exec', '--skip-git-repo-check', '--json',
-                       '--output-schema', str(schema), '-o', str(output), '-']
-                stdin = SYSTEM_PROMPT + '\n\n' + prompt
-            else:
-                claude = shutil.which(executable('claude'))
-                if not claude:
-                    raise ValueError('Claude CLI not found. Set FOLIO_CLAUDE or .folio/tool_paths.json.')
-                cmd = [claude, '-p', '--model', current['results'][name]['model'], '--tools', '',
-                       '--output-format', 'json', '--json-schema', json.dumps(OUTPUT_SCHEMA),
-                       '--no-session-persistence', '--effort', 'max' if effort == 'ultra' else effort,
-                       '--setting-sources', '', '--system-prompt', SYSTEM_PROMPT]
-                # Documented switches that skip every CLAUDE.md and auto memory without touching OAuth (notes/002 §5.1).
-                env.update(CLAUDE_CODE_DISABLE_CLAUDE_MDS='1', CLAUDE_CODE_DISABLE_AUTO_MEMORY='1')
-                stdin = prompt
+
+        def track(proc):
             with self.lock:
                 if self.current(round_id, name) is None:
                     raise ValueError('Cancelled.')
-                proc = subprocess.Popen(cmd, cwd=work, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                        text=True, env=env, start_new_session=True)
                 self.processes[(round_id, name)] = proc
-            try:
-                stdout, stderr = proc.communicate(stdin, timeout=TIMEOUT)
-            except subprocess.TimeoutExpired:
-                try:
-                    os.killpg(proc.pid, signal.SIGTERM)
-                except ProcessLookupError:
-                    pass
-                try:
-                    proc.communicate(timeout=KILL_GRACE)
-                except subprocess.TimeoutExpired:
-                    try:
-                        os.killpg(proc.pid, signal.SIGKILL)
-                    except ProcessLookupError:
-                        pass
-                    proc.communicate()
-                raise ValueError(TIMEOUT_MESSAGE)
-            if proc.returncode:
-                raise ValueError((stderr.strip() or stdout.strip())[-600:] or 'Request cancelled.')
-            if name == 'sol':
-                return json.loads(output.read_text())
-            result = json.loads(stdout)
-            if result.get('is_error') or not isinstance(result.get('structured_output'), dict):
-                raise ValueError(str(result.get('result') or 'Claude returned no structured answer.')[-600:])
-            return result['structured_output']
+        return run_cli(self.assistant, name, current['results'][name]['model'], current['effort'], SYSTEM_PROMPT, prompt,
+                       OUTPUT_SCHEMA, track)
+
+
+def run_cli(assistant, name, model, effort, system, prompt, schema, track, timeout=None):
+    """Run Sol (Codex CLI) or Opus (claude CLI) read-only from an empty scratch directory and return its parsed JSON.
+
+    `track(proc)` is called once the process exists; it registers the process and may raise to abandon the run, in which
+    case the process is stopped. `timeout` defaults to the module's TIMEOUT, read at call time.
+    """
+    timeout = TIMEOUT if timeout is None else timeout
+    with tempfile.TemporaryDirectory(prefix='folio-refine-') as scratch:
+        scratch = Path(scratch)
+        work = scratch / 'work'
+        work.mkdir()
+        env = {k: v for k, v in os.environ.items() if k not in STRIP_ENV}
+        if name == 'sol':
+            account = assistant.account() if assistant.codex else {'connected': False, 'message': 'Install Codex and sign in with ChatGPT.'}
+            if not account['connected']:
+                raise ValueError(account['message'])
+            schema_file, output = scratch / 'schema.json', scratch / 'result.json'
+            schema_file.write_text(json.dumps(schema))
+            cmd = [assistant.codex, '-m', model, '-a', 'never', '--sandbox', 'read-only',
+                   '-c', 'forced_login_method="chatgpt"', '-c', 'model_reasoning_effort=' + json.dumps(effort),
+                   '-C', str(work), 'exec', '--skip-git-repo-check', '--json',
+                   '--output-schema', str(schema_file), '-o', str(output), '-']
+            stdin = system + '\n\n' + prompt
+        else:
+            claude = shutil.which(executable('claude'))
+            if not claude:
+                raise ValueError('Claude CLI not found. Set FOLIO_CLAUDE or .folio/tool_paths.json.')
+            cmd = [claude, '-p', '--model', model, '--tools', '',
+                   '--output-format', 'json', '--json-schema', json.dumps(schema),
+                   '--no-session-persistence', '--effort', 'max' if effort == 'ultra' else effort,
+                   '--setting-sources', '', '--system-prompt', system]
+            # Documented switches that skip every CLAUDE.md and auto memory without touching OAuth (notes/002 §5.1).
+            env.update(CLAUDE_CODE_DISABLE_CLAUDE_MDS='1', CLAUDE_CODE_DISABLE_AUTO_MEMORY='1')
+            stdin = prompt
+        proc = subprocess.Popen(cmd, cwd=work, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                text=True, env=env, start_new_session=True)
+        try:
+            track(proc)
+        except BaseException:
+            _stop(proc)
+            raise
+        try:
+            stdout, stderr = proc.communicate(stdin, timeout=timeout)
+        except subprocess.TimeoutExpired:
+            _stop(proc)
+            raise ValueError(f'No answer within {timeout} s; try again or lower the effort.')
+        if proc.returncode:
+            raise ValueError((stderr.strip() or stdout.strip())[-600:] or 'Request cancelled.')
+        if name == 'sol':
+            return json.loads(output.read_text())
+        result = json.loads(stdout)
+        if result.get('is_error') or not isinstance(result.get('structured_output'), dict):
+            raise ValueError(str(result.get('result') or 'Claude returned no structured answer.')[-600:])
+        return result['structured_output']
+
+
+def _stop(proc):
+    """SIGTERM the CLI's process group, then SIGKILL it if it is still alive after KILL_GRACE seconds."""
+    try:
+        os.killpg(proc.pid, signal.SIGTERM)
+    except ProcessLookupError:
+        pass
+    try:
+        proc.communicate(timeout=KILL_GRACE)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        proc.communicate()
