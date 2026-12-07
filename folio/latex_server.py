@@ -304,38 +304,43 @@ class Workspace:
             threading.Thread(target=self._compile, args=(sources, self.revision), daemon=True).start()
             return self.status()
 
-    def _compile(self, sources, revision):
+    def _build(self, sources, revision, *, draft=False, grid=False):
+        """Copy the project, overlay `sources`, run Tectonic and write the build's metadata; raises on failure."""
         identifier = uuid.uuid4().hex
         build = self.cache / 'builds' / identifier
         source = build / 'source'
         output = build / 'output'
         started = time.perf_counter()
+        if any(p.is_symlink() for p in self.project.rglob('*')):
+            raise ValueError('Project symlinks are not supported. Copy assets into the project.')
+        shutil.copytree(self.project, source, ignore=shutil.ignore_patterns('._*', '.DS_Store', '.git', '__pycache__'))
+        output.mkdir()
+        for name, text in sources.items():
+            atomic(source / name, text)
+        command = [executable('tectonic'), '--only-cached', '--untrusted', '--synctex',
+                   '--keep-logs', '--keep-intermediates', '--reruns', '2', '--outdir', str(output), 'main.tex']
+        result = subprocess.run(command, cwd=source, capture_output=True, text=True, timeout=180)
+        log = result.stdout + '\n' + result.stderr
+        atomic(build / 'compiler.log', log)
+        if result.returncode or not (output / 'main.pdf').exists():
+            raise RuntimeError(log[-14000:] or 'Compilation failed. The last successful PDF is retained.')
+        if not (output / 'main.synctex.gz').exists():
+            raise RuntimeError('The PDF compiled but SyncTeX mapping is missing. The last mapped PDF is retained.')
+        pdf = PdfReader(output / 'main.pdf')
+        metadata = {'id': identifier, 'builtAt': now(), 'revision': revision,
+                    'seconds': round(time.perf_counter() - started, 1),
+                    'pages': [{'width': float(page.mediabox.width), 'height': float(page.mediabox.height)} for page in pdf.pages],
+                    'pdfHash': digest((output / 'main.pdf').read_bytes())}
+        atomic(build / 'metadata.json', json.dumps(metadata))
+        return metadata, log
+
+    def _compile(self, sources, revision):
         try:
-            if any(p.is_symlink() for p in self.project.rglob('*')):
-                raise ValueError('Project symlinks are not supported. Copy assets into the project.')
-            shutil.copytree(self.project, source, ignore=shutil.ignore_patterns('._*', '.DS_Store', '.git', '__pycache__'))
-            output.mkdir()
-            for name, text in sources.items():
-                atomic(source / name, text)
-            command = [executable('tectonic'), '--only-cached', '--untrusted', '--synctex',
-                       '--keep-logs', '--keep-intermediates', '--reruns', '2', '--outdir', str(output), 'main.tex']
-            result = subprocess.run(command, cwd=source, capture_output=True, text=True, timeout=180)
-            log = result.stdout + '\n' + result.stderr
-            atomic(build / 'compiler.log', log)
-            if result.returncode or not (output / 'main.pdf').exists():
-                raise RuntimeError(log[-14000:] or 'Compilation failed. The last successful PDF is retained.')
-            if not (output / 'main.synctex.gz').exists():
-                raise RuntimeError('The PDF compiled but SyncTeX mapping is missing. The last mapped PDF is retained.')
-            pdf = PdfReader(output / 'main.pdf')
-            metadata = {'id': identifier, 'builtAt': now(), 'revision': revision,
-                        'seconds': round(time.perf_counter() - started, 1),
-                        'pages': [{'width': float(page.mediabox.width), 'height': float(page.mediabox.height)} for page in pdf.pages],
-                        'pdfHash': digest((output / 'main.pdf').read_bytes())}
-            atomic(build / 'metadata.json', json.dumps(metadata))
+            metadata, log = self._build(sources, revision)
             atomic(self.latest_file, json.dumps(metadata))
             with self.lock:
                 self.latest, self.last_error, self.last_log = metadata, '', log
-            threading.Thread(target=self.prewarm, args=(identifier, len(pdf.pages)), daemon=True).start()
+            threading.Thread(target=self.prewarm, args=(metadata['id'], len(metadata['pages'])), daemon=True).start()
         except Exception as error:
             with self.lock:
                 self.last_error = str(error)[-14000:]
