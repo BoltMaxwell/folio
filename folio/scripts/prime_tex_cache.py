@@ -44,4 +44,20 @@ with tempfile.TemporaryDirectory() as temporary:
     (deck / 'folio-grid.on').write_text('')
     subprocess.run([executable('tectonic'), '--untrusted', '--synctex', 'main.tex'],
                    cwd=deck, check=True)
+    # Each deck template, plus one slide exercising the fonts a deck may reach for later.
+    warmup = (r'\begin{frame}{Font warm-up}\textrm{Roman \textbf{bold} \textit{italic} \textbf{\textit{both}}} '
+              r'\texttt{mono \textbf{bold}} \textsf{\textbf{bold} \textit{italic} \textbf{\textit{both}}} '
+              r'{\tiny t}{\scriptsize s}{\footnotesize f}{\small s}{\large l}{\Large L}{\LARGE L}{\huge h}{\Huge H} '
+              r'$\mathbf{x}\mathrm{x}\mathit{x}\mathsf{x}\mathtt{x}\mathcal{L}\mathbb{R}\bm{\theta}\mathfrak{g}\sum\int\prod$ '
+              r'{\tiny $\mathbf{x}\bm{\theta}$}{\Large $\mathbf{x}\bm{\theta}\mathrm{x}$}\end{frame}')
+    templates = Path(__file__).resolve().parents[1] / 'starter/decks'
+    for template in sorted(templates.iterdir()) if templates.is_dir() else []:
+        if not (template / 'main.tex').is_file():
+            continue
+        copy = root / ('template-' + template.name)
+        shutil.copytree(template, copy)
+        main = (copy / 'main.tex').read_text()
+        (copy / 'main.tex').write_text(main.replace(r'\end{document}', warmup + '\n' + r'\end{document}'))
+        (copy / 'folio-grid.on').write_text('')
+        subprocess.run([executable('tectonic'), '--untrusted', '--synctex', 'main.tex'], cwd=copy, check=True)
 print('Starter TeX resources cached. App compilation uses --only-cached.')

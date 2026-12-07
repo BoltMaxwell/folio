@@ -175,3 +175,4 @@ button,a,select { touch-action:manipulation; } button { cursor:pointer; } button
 .paper-modal .paper-kind legend { font-size:14px; color:var(--muted); margin-bottom:6px; padding:0; }
 .paper-modal .paper-kind label { display:flex; align-items:center; gap:6px; }
 .paper-modal .paper-kind input { width:auto; margin:0; padding:0; }
+.paper-modal form select { width:100%; border:1px solid var(--line); padding:10px; margin:8px 0 14px; background:var(--code); color:var(--ink); font:inherit; }

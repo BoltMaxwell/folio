@@ -351,3 +351,8 @@ Where the build on branch `deck-mode` differs from, or settles, the design above
   Inverse SyncTeX is used only for builds whose frames are not mapped to source.
 - Decks written with `\frame{...}` or with `\maketitle` outside a frame
   environment fall back to one slide per page without source mapping.
+- Deck templates (added 2026-12-07, branch `deck-templates`): the New dialog
+  lists the plain starter plus each folder of `starter/decks/`; the first is
+  `purdue-me`, matched against the ME-2023 widescreen PowerPoint template with
+  TeX Gyre Heros standing in for Acumin Pro. Templates are left out of the
+  packaged Folio.

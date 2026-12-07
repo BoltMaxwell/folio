@@ -56,6 +56,15 @@ building flag the author's screen watches; keep it that way.
 Test deck changes on temporary decks (`POST /latex-api/projects` with
 `"kind": "deck"`) on unused ports, never on the author's decks.
 
+Deck templates live in `starter/decks/<id>/` (`template.json` with a `name`,
+`main.tex`, and the look's own files); `deck_templates()` in
+`paper_projects.py` lists them after the plain starter, and
+`POST /latex-api/projects` takes `template` with `kind: 'deck'`. To build a
+template from a PowerPoint file, read the layout positions from its XML as
+slide fractions, export its logo images, compile, and compare page images
+side by side with a render of the PowerPoint before calling it done.
+`test_deck_templates.py` compiles every shipped template offline.
+
 ## Testing
 
 Test changes in temporary papers and on unused ports. Never use a real paper as

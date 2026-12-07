@@ -12,6 +12,19 @@ from latex_server import Workspace, handler, atomic, discover_sources, ORIGINS
 from paper_versions import PaperVersions
 
 STARTERS = {'paper': ROOT / 'starter' / 'manuscript', 'deck': ROOT / 'starter' / 'deck'}
+DECK_TEMPLATES = ROOT / 'starter' / 'decks'
+
+
+def deck_templates():
+    """The plain starter first, then each folder of starter/decks holding template.json and main.tex."""
+    found = [{'id': 'plain', 'name': 'Plain'}]
+    if DECK_TEMPLATES.is_dir():
+        for folder in sorted(DECK_TEMPLATES.iterdir()):
+            described = folder / 'template.json'
+            if (re.fullmatch(r'[a-z0-9][a-z0-9-]{0,39}', folder.name) and folder.name != 'plain' and not folder.is_symlink()
+                    and described.is_file() and (folder / 'main.tex').is_file()):
+                found.append({'id': folder.name, 'name': str(json.loads(described.read_text())['name'])[:80]})
+    return found
 DECK_AGENTS = (
     'This is a slide deck compiled from Beamer (main.tex, foliodeck.sty). Do not read or edit other projects.\n'
     'Draft loop: read the file and its version, edit a scratch copy, run ' + str(ROOT / 'scripts' / 'deck_draft.py') + ' on it\n'
@@ -71,16 +84,19 @@ class Projects:
                 self.handlers[identifier] = handler(ws)
             return self.instances[identifier]
 
-    def create(self, name, kind='paper'):
+    def create(self, name, kind='paper', template=None):
         if kind not in STARTERS:
             raise ValueError('Unknown project kind.')
+        if template not in (None, 'plain') and (kind != 'deck' or template not in [t['id'] for t in deck_templates()]):
+            raise ValueError('Unknown deck template.')
+        starter = STARTERS[kind] if template in (None, 'plain') else DECK_TEMPLATES / template
         if not isinstance(name, str) or not 1 <= len(name.strip()) <= 80:
             raise ValueError('Use a paper name of 1 to 80 characters.')
         with self.lock:
             identifier = uuid.uuid4().hex[:16]
             root = self.papers / identifier
             # Use the neutral starter, never another author's working manuscript.
-            shutil.copytree(STARTERS[kind], root / 'manuscript')
+            shutil.copytree(starter, root / 'manuscript', ignore=shutil.ignore_patterns('template.json'))
             for filename in discover_sources(root / 'manuscript')[0]:
                 target = root / 'manuscript' / filename
                 if not target.exists():
@@ -118,7 +134,10 @@ def project_handler(projects):
                     length = int(self.headers.get('Content-Length', 0))
                     if not 0 < length <= 2048:
                         raise ValueError('Invalid request size.')
-                    self.json(projects.create((body := json.loads(self.rfile.read(length)))['name'], body.get('kind', 'paper')))
+                    self.json(projects.create((body := json.loads(self.rfile.read(length)))['name'], body.get('kind', 'paper'), body.get('template')))
+                return
+            if parsed.path == '/latex-api/deck-templates' and method == 'GET':
+                self.json({'templates': deck_templates()})
                 return
             identifier = projects.items[0]['id']
             if match := re.match(r'^/latex-api/p/([a-z0-9-]+)/(.+)$', self.path):

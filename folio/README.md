@@ -92,6 +92,23 @@ image on the deck screen stores it in the deck's `figures/` folder; write the
 `\includegraphics{figures/name.png}` yourself. To present, download the PDF and
 show it full screen in any PDF viewer: each click is the next page.
 
+### Deck templates
+
+With **Deck (slides)** chosen, the New dialog offers a **Template** list: the
+plain starter, then every folder in `starter/decks/`. A template is a folder
+holding `template.json` (`{"name": "Shown name"}`), a `main.tex` of example
+slides, and whatever that look needs beside it (a `.sty` file, logo images, a
+copy of `foliodeck.sty`). Its folder name (lowercase letters, digits, hyphens)
+is its id. A new deck gets a copy of the folder, so later changes to a
+template do not touch existing decks. Templates are not included in the
+packaged Folio, since they tend to carry an institution's logo.
+
+`starter/decks/purdue-me` reproduces the Purdue Mechanical Engineering
+widescreen PowerPoint template: `purdueme.sty` documents its title slide,
+content slide, subhead and `\closing{...}` end slide. After adding a template,
+run `.venv/bin/python scripts/prime_tex_cache.py` once so its fonts and
+packages are cached.
+
 Decks also compile from cached TeX resources. Setup primes everything the
 starter deck uses (`.venv/bin/python scripts/prime_tex_cache.py` repeats it). A
 package the deck has not used before, or a misspelt package name, fails with a
