@@ -187,6 +187,7 @@ class Workspace:
         self.render_locks = {}
         self.render_limit = threading.Semaphore(3)
         self.overrides = overrides or {}
+        self.kind = 'paper'
         self.files, self.labels, self.warnings = (MAIN_FILE,), {}, []
         self.discover()
         try:
@@ -208,7 +209,7 @@ class Workspace:
                 warnings.append(f'.folio.json ignored: {error}')
         candidates, found = discover_sources(self.project)
         warnings += found
-        if len(candidates) == 1:
+        if len(candidates) == 1 and self.kind != 'deck':
             candidates = list(DEFAULT_EDITABLE)  # The main file inputs nothing.
         extras = override.get('extra_files', [])
         candidates += [name for name in (extras if isinstance(extras, list) else []) if name not in candidates]

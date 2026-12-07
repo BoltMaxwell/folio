@@ -11,6 +11,16 @@ from folio_config import ROOT, CONFIG
 from latex_server import Workspace, handler, atomic, discover_sources, ORIGINS
 from paper_versions import PaperVersions
 
+STARTERS = {'paper': ROOT / 'starter' / 'manuscript', 'deck': ROOT / 'starter' / 'deck'}
+DECK_AGENTS = (
+    'This is a slide deck compiled from Beamer (main.tex, foliodeck.sty). Do not read or edit other projects.\n'
+    'Draft loop: read the file and its version, edit a scratch copy, run scripts/deck_draft.py on it\n'
+    '(add --grid when judging position), look at the PNGs, and repeat until nothing is clipped,\n'
+    'overlapping or flagged. Then save once through POST /file with the version and trigger one compile;\n'
+    'a deck compiling after an agent save is expected.\n'
+    'Reveals: use \\pause, [<+->], \\onslide and \\uncover, which keep the hidden content\'s space; not \\only.\n'
+    'Placement: \\place{x}{y}[width]{content}, x and y as fractions of the slide width and height from the top left.\n')
+
 
 class Projects:
     def __init__(self, initial, registry=None, papers=None):
@@ -34,7 +44,7 @@ class Projects:
         atomic(self.registry, json.dumps(self.items, indent=2))
 
     def listing(self):
-        return [{'id': p['id'], 'name': p['name']} for p in self.items]
+        return [{'id': p['id'], 'name': p['name'], **({'kind': 'deck'} if p.get('kind') == 'deck' else {})} for p in self.items]
 
     def get(self, identifier):
         with self.lock:
@@ -52,34 +62,41 @@ class Projects:
                     ws.discover()
                 ws.project_id, ws.project_name, ws.auto_apply = identifier, item['name'], True
                 ws.journal = item.get('journal', 'Experiments in Fluids' if identifier == 'coupled-piv' else 'Not specified')
+                if item.get('kind') == 'deck':
+                    ws.kind = 'deck'
+                    ws.discover()
                 ws.versions = PaperVersions(ws.project)
                 self.instances[identifier] = ws
                 self.handlers[identifier] = handler(ws)
             return self.instances[identifier]
 
-    def create(self, name):
+    def create(self, name, kind='paper'):
+        if kind not in STARTERS:
+            raise ValueError('Unknown project kind.')
         if not isinstance(name, str) or not 1 <= len(name.strip()) <= 80:
             raise ValueError('Use a paper name of 1 to 80 characters.')
         with self.lock:
             identifier = uuid.uuid4().hex[:16]
             root = self.papers / identifier
             # Use the neutral starter, never another author's working manuscript.
-            shutil.copytree(ROOT / 'starter' / 'manuscript', root / 'manuscript')
+            shutil.copytree(STARTERS[kind], root / 'manuscript')
             for filename in discover_sources(root / 'manuscript')[0]:
                 target = root / 'manuscript' / filename
                 if not target.exists():
                     target.parent.mkdir(parents=True, exist_ok=True)
                     target.touch()
-            atomic(root / 'AGENTS.md',
+            atomic(root / 'AGENTS.md', '# Deck workspace\n\nThis deck is ' + name.strip() + ' (project ID ' + identifier + ').\n' + DECK_AGENTS
+                   if kind == 'deck' else
                    '# Paper workspace\n\nThis paper is ' + name.strip() + ' (project ID ' + identifier + ').\n'
                    'Do not read or edit other papers. Preserve scientific meaning and do not invent evidence.\n'
                    'For writing, read ' + str(ROOT / '.agents/skills/math-paper-writing/SKILL.md') + '.\n'
                    'Folio review sessions are read-only; return proposals, never edit files directly.\n')
-            self.items.append({'id': identifier, 'name': name.strip(), 'root': str(root)})
+            deck = {'kind': 'deck'} if kind == 'deck' else {}
+            self.items.append({'id': identifier, 'name': name.strip(), 'root': str(root), **deck})
             self.persist()
             ws = self.get(identifier)
             ws.compile()
-            return {'id': identifier, 'name': name.strip()}
+            return {'id': identifier, 'name': name.strip(), **deck}
 
 
 def project_handler(projects):
@@ -98,7 +115,7 @@ def project_handler(projects):
                     length = int(self.headers.get('Content-Length', 0))
                     if not 0 < length <= 2048:
                         raise ValueError('Invalid request size.')
-                    self.json(projects.create(json.loads(self.rfile.read(length))['name']))
+                    self.json(projects.create((body := json.loads(self.rfile.read(length)))['name'], body.get('kind', 'paper')))
                 return
             identifier = projects.items[0]['id']
             if match := re.match(r'^/latex-api/p/([a-z0-9-]+)/(.+)$', self.path):
