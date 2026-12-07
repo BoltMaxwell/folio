@@ -26,6 +26,7 @@ from objectives_store import Objectives
 from assistant_store import Assistant
 from refine_store import Refiner
 from line_edits import LineEdits
+from deck import frame_table
 from folio_config import ROOT, WORKSPACE, DEFAULT_EDITABLE, INITIAL_FILE, FRONTEND_PORT, API_PORT, executable
 
 RUNTIME = ROOT / '.folio' / hashlib.sha256(str(WORKSPACE).encode()).hexdigest()[:16]
@@ -58,6 +59,10 @@ SOURCE_SUFFIXES = {'.tex', '.bib'}
 REFERENCE = re.compile(r'\\(input|include|bibliography|addbibresource)\s*\{([^{}]*)\}')
 HEADINGS = [re.compile(r'\\' + level + r'\*?\s*(?:\[[^\]]*\])?\s*\{') for level in ('(?:chapter|section)', 'subsection')]
 MAIN_FILE = 'main.tex'
+PRIMING_HINT = 'A LaTeX package this deck uses is not cached. Run scripts/prime_tex_cache.py, or compile the deck once online.\n'
+# Tectonic 0.17 under --only-cached reports a package missing from its cache exactly like LaTeX reports any missing file.
+MISSING_PACKAGE = re.compile(r"File `([^`']+\.(?:sty|cls|clo|def|fd|cfg|ldf))' not found")
+PAGE_WIDTHS = {320, 1600, 2400}
 
 
 def strip_comments(text):
@@ -311,28 +316,44 @@ class Workspace:
         source = build / 'source'
         output = build / 'output'
         started = time.perf_counter()
-        if any(p.is_symlink() for p in self.project.rglob('*')):
-            raise ValueError('Project symlinks are not supported. Copy assets into the project.')
-        shutil.copytree(self.project, source, ignore=shutil.ignore_patterns('._*', '.DS_Store', '.git', '__pycache__'))
-        output.mkdir()
-        for name, text in sources.items():
-            atomic(source / name, text)
-        command = [executable('tectonic'), '--only-cached', '--untrusted', '--synctex',
-                   '--keep-logs', '--keep-intermediates', '--reruns', '2', '--outdir', str(output), 'main.tex']
-        result = subprocess.run(command, cwd=source, capture_output=True, text=True, timeout=180)
-        log = result.stdout + '\n' + result.stderr
-        atomic(build / 'compiler.log', log)
-        if result.returncode or not (output / 'main.pdf').exists():
-            raise RuntimeError(log[-14000:] or 'Compilation failed. The last successful PDF is retained.')
-        if not (output / 'main.synctex.gz').exists():
-            raise RuntimeError('The PDF compiled but SyncTeX mapping is missing. The last mapped PDF is retained.')
-        pdf = PdfReader(output / 'main.pdf')
-        metadata = {'id': identifier, 'builtAt': now(), 'revision': revision,
-                    'seconds': round(time.perf_counter() - started, 1),
-                    'pages': [{'width': float(page.mediabox.width), 'height': float(page.mediabox.height)} for page in pdf.pages],
-                    'pdfHash': digest((output / 'main.pdf').read_bytes())}
-        atomic(build / 'metadata.json', json.dumps(metadata))
-        return metadata, log
+        try:
+            if any(p.is_symlink() for p in self.project.rglob('*')):
+                raise ValueError('Project symlinks are not supported. Copy assets into the project.')
+            shutil.copytree(self.project, source, ignore=shutil.ignore_patterns('._*', '.DS_Store', '.git', '__pycache__'))
+            output.mkdir()
+            for name, text in sources.items():
+                atomic(source / name, text)
+            if grid:
+                (source / 'folio-grid.on').write_text('')
+            elif self.kind == 'deck':
+                (source / 'folio-grid.on').unlink(missing_ok=True)  # Only a draft that asks draws the grid.
+            command = [executable('tectonic'), '--only-cached', '--untrusted', '--synctex',
+                       '--keep-logs', '--keep-intermediates', '--reruns', '2', '--outdir', str(output), 'main.tex']
+            result = subprocess.run(command, cwd=source, capture_output=True, text=True, timeout=180)
+            log = result.stdout + '\n' + result.stderr
+            atomic(build / 'compiler.log', log)
+            if result.returncode or not (output / 'main.pdf').exists():
+                if self.kind == 'deck' and any(not (source / name).exists() for name in MISSING_PACKAGE.findall(log)):
+                    raise RuntimeError(PRIMING_HINT + log[-(14000 - len(PRIMING_HINT)):])
+                raise RuntimeError(log[-14000:] or 'Compilation failed. The last successful PDF is retained.')
+            if not (output / 'main.synctex.gz').exists():
+                raise RuntimeError('The PDF compiled but SyncTeX mapping is missing. The last mapped PDF is retained.')
+            pdf = PdfReader(output / 'main.pdf')
+            metadata = {'id': identifier, 'builtAt': now(), 'revision': revision,
+                        'seconds': round(time.perf_counter() - started, 1),
+                        'pages': [{'width': float(page.mediabox.width), 'height': float(page.mediabox.height)} for page in pdf.pages],
+                        'pdfHash': digest((output / 'main.pdf').read_bytes())}
+            if self.kind == 'deck':
+                read = lambda name: (output / name).read_text(errors='replace') if (output / name).is_file() else ''
+                metadata.update(frame_table(read('main.nav'), read('main.log'), sources, list(sources), len(pdf.pages)))
+            if draft:
+                metadata['draft'] = True
+            atomic(build / 'metadata.json', json.dumps(metadata))
+            return metadata, log
+        except BaseException:
+            if draft:
+                shutil.rmtree(build, ignore_errors=True)  # A failed draft has no metadata, so pruning could never find it.
+            raise
 
     def _compile(self, sources, revision):
         try:
@@ -349,6 +370,34 @@ class Workspace:
             with self.lock:
                 self.building = False
 
+    def draft(self, files, grid=False):
+        """Build `files` overlaid on the saved sources; never writes the project, latest or the building flag."""
+        if self.kind != 'deck':
+            raise ValueError('Drafts are for deck projects.')
+        if not isinstance(files, dict) or not isinstance(grid, bool):
+            raise ValueError('Invalid draft.')
+        for name, text in files.items():
+            self.path(name)
+            if not isinstance(text, str) or len(text) > 1_000_000:
+                raise ValueError('Source text is too large or invalid.')
+        with self.lock:
+            sources = {**self.sources(), **files}
+        try:
+            metadata, log = self._build(sources, project_revision(sources), draft=True, grid=grid)
+        except Exception as error:
+            return {'error': str(error), 'log': str(error)}
+        drafts = []
+        for path in (self.cache / 'builds').glob('*/metadata.json'):
+            try:
+                built = json.loads(path.read_text())
+            except (OSError, ValueError):
+                continue
+            if built.get('draft') is True:
+                drafts.append((built.get('builtAt', ''), path.parent))
+        for _, build in sorted(drafts, reverse=True)[5:]:
+            shutil.rmtree(build, ignore_errors=True)
+        return {'build': metadata, 'log': log[-16000:]}
+
     def build(self, identifier):
         if not re.fullmatch(r'[a-f0-9]{32}', identifier):
             raise ValueError('Invalid build.')
@@ -357,22 +406,25 @@ class Workspace:
             raise ValueError('This build is not available.')
         return build
 
-    def page(self, identifier, number):
+    def page(self, identifier, number, width=2400):
+        if width not in PAGE_WIDTHS:
+            raise ValueError('Invalid width.')
         build = self.build(identifier)
         metadata = json.loads((build / 'metadata.json').read_text())
         if not 1 <= number <= len(metadata['pages']):
             raise ValueError('Invalid PDF page.')
-        output = build / f'page-{number}.png'
+        suffix = '' if width == 2400 else f'-w{width}'
+        output = build / f'page-{number}{suffix}.png'
         if output.exists():
             return output
         with self.lock:
-            lock = self.render_locks.setdefault((identifier, number), threading.Lock())
+            lock = self.render_locks.setdefault((identifier, number, width), threading.Lock())
         with lock:
             if not output.exists():
-                prefix = build / f'rendering-{number}'
+                prefix = build / f'rendering-{number}{suffix}'
                 with self.render_limit:
                     subprocess.run([executable('pdftoppm'), '-f', str(number), '-l', str(number),
-                                    '-singlefile', '-scale-to', '2400', '-png', str(build / 'output/main.pdf'), str(prefix)],
+                                    '-singlefile', '-scale-to', str(width), '-png', str(build / 'output/main.pdf'), str(prefix)],
                                    capture_output=True, check=True, timeout=60)
                 os.replace(prefix.with_suffix('.png'), output)
         return output
@@ -522,7 +574,8 @@ def handler(workspace):
                 elif path == '/latex-api/export':
                     self.send(workspace.export(), 'application/zip', download='manuscript-latex-editing-copy.zip')
                 elif match := re.fullmatch(r'/latex-api/build/([a-f0-9]{32})/page/(\d+)\.png', path):
-                    self.send(workspace.page(match[1], int(match[2])).read_bytes(), 'image/png', cache=True)
+                    width = int(query['w'][0]) if 'w' in query else 2400
+                    self.send(workspace.page(match[1], int(match[2]), width).read_bytes(), 'image/png', cache=True)
                 elif match := re.fullmatch(r'/latex-api/build/([a-f0-9]{32})/manuscript\.pdf', path):
                     self.send((workspace.build(match[1]) / 'output/main.pdf').read_bytes(), 'application/pdf', cache=True,
                               download=pdf_filename(getattr(workspace, 'project_name', 'manuscript')) if 'download' in query else None)
@@ -581,6 +634,8 @@ def handler(workspace):
                     self.json(assistant.doi(body))
                 elif self.path == '/latex-api/compile':
                     self.json(workspace.compile())
+                elif self.path == '/latex-api/draft':
+                    self.json(workspace.draft(body['files'], body.get('grid', False)))
                 elif self.path == '/latex-api/objectives/update':
                     self.json(workspace.objectives.update(body['id'], body['version'], body['patch']))
                 elif self.path == '/latex-api/objectives/create':
