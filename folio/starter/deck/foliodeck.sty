@@ -1,0 +1,76 @@
+% foliodeck.sty: placement by numbers and a draft coordinate grid for Beamer.
+%
+% \place<overlay>{x}{y}[width]{content}
+%   Puts content with its top-left corner at (x, y), both fractions of the
+%   slide (origin top-left, x to the right, y down). width is a fraction of
+%   the slide width; without it the content keeps its natural width on one
+%   line. <overlay> is an optional Beamer overlay specification, e.g. <2->,
+%   so a placed box can appear on a click. A placed box takes no space in the
+%   frame, so nothing else moves when it appears. Time a placed box with its
+%   overlay specification, not with \pause.
+%   A box whose right or bottom edge passes the slide edge writes
+%   "Package foliodeck Warning: placed box leaves the slide" to the log.
+%
+% When a file named folio-grid.on exists in the build directory, every slide
+% is overlaid with a labelled grid at steps of 0.1 (draft builds only).
+%
+% Uses only the LaTeX kernel's shipout hook and picture mode, no further
+% packages, so a deck builds from the cached Beamer resources alone.
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{foliodeck}[2026/12/07 placement and grid for Folio decks]
+
+\newsavebox\foliodeck@box
+\newsavebox\foliodeck@pending  % this slide's placed boxes, emitted at shipout
+\newdimen\foliodeck@x
+\newdimen\foliodeck@y
+
+\NewDocumentCommand\place{d<> m m o +m}{%
+  \IfNoValueTF{#1}%
+    {\foliodeck@place{#2}{#3}{#4}{#5}}%
+    {\only<#1>{\foliodeck@place{#2}{#3}{#4}{#5}}}%
+  \ignorespaces
+}
+
+% #1 x, #2 y, #3 width fraction or -NoValue-, #4 content.
+\newcommand\foliodeck@place[4]{%
+  \IfNoValueTF{#3}%
+    {\sbox\foliodeck@box{#4}}%
+    {\sbox\foliodeck@box{\parbox[t]{#3\paperwidth}{\raggedright#4}}}%
+  \foliodeck@x=#1\paperwidth
+  \foliodeck@y=#2\paperheight
+  \ifdim\dimexpr\foliodeck@x+\wd\foliodeck@box\relax>\paperwidth
+    \PackageWarningNoLine{foliodeck}{placed box leaves the slide}%
+  \else\ifdim\dimexpr\foliodeck@y+\ht\foliodeck@box+\dp\foliodeck@box\relax>\paperheight
+    \PackageWarningNoLine{foliodeck}{placed box leaves the slide}%
+  \fi\fi
+  % Offsets from the slide's top-left corner; lower by the height as well so
+  % the box's top edge, not its baseline, lands at y.
+  \global\setbox\foliodeck@pending\hbox{%
+    \unhbox\foliodeck@pending
+    \rlap{\kern\foliodeck@x
+          \lower\dimexpr\foliodeck@y+\ht\foliodeck@box\relax\box\foliodeck@box}}%
+}
+
+% The foreground picture has its origin at the slide's top-left corner.
+\AddToHook{shipout/foreground}{%
+  \put(0,0){\box\foliodeck@pending}%
+  \global\setbox\foliodeck@pending\box\voidb@x
+}
+
+\IfFileExists{folio-grid.on}{%
+  \newcount\foliodeck@step
+  \AddToHook{shipout/foreground}{%
+    \color{black!30}%
+    \foliodeck@step=1
+    \loop
+      \put(\strip@pt\dimexpr\foliodeck@step\paperwidth/10\relax,
+           \strip@pt\dimexpr-\paperheight\relax){\rule{0.3pt}{\paperheight}}%
+      \put(0,\strip@pt\dimexpr-\foliodeck@step\paperheight/10\relax){\rule{\paperwidth}{0.3pt}}%
+      \put(\strip@pt\dimexpr\foliodeck@step\paperwidth/10+1pt\relax,-1){%
+        \makebox(0,0)[lt]{\color{red!70!black}\footnotesize 0.\the\foliodeck@step}}%
+      \put(1,\strip@pt\dimexpr-\foliodeck@step\paperheight/10-1pt\relax){%
+        \makebox(0,0)[lt]{\color{red!70!black}\footnotesize 0.\the\foliodeck@step}}%
+      \advance\foliodeck@step 1
+    \ifnum\foliodeck@step<10 \repeat
+  }%
+}{}

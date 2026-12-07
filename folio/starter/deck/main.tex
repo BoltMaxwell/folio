@@ -1,0 +1,88 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+
+% A plain, quiet look: no navigation symbols, slide numbers bottom right.
+\usetheme{default}
+\usefonttheme[onlymath]{serif}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}[frame number]
+\setbeamercolor{structure}{fg=black!75}
+\setbeamercolor{frametitle}{fg=black}
+\setbeamertemplate{itemize items}{\textbullet}
+
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{bm}
+\usepackage{graphicx}
+\usepackage{foliodeck}  % \place{x}{y}[width]{content} and the draft grid
+
+% Macros: replace with your paper's own.
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\vect}[1]{\bm{#1}}
+\newcommand{\norm}[1]{\lVert #1 \rVert}
+\DeclareMathOperator*{\argmin}{arg\,min}
+
+\title{Deck Title}
+\subtitle{A subtitle on one line}
+\author{Author Name}
+\institute{Institution}
+\date{Date}
+
+\begin{document}
+
+\begin{frame}
+  \titlepage
+\end{frame}
+
+\begin{frame}{An aligned derivation}
+  Least squares with $X \in \R^{n \times p}$ and $\vect{y} \in \R^{n}$:
+  \begin{align*}
+    L(\vect{\theta}) &= \tfrac{1}{2} \norm{\vect{y} - X \vect{\theta}}^2 \\
+    \nabla L(\vect{\theta}) &= -X^\top (\vect{y} - X \vect{\theta}) = 0 \\
+    \Longrightarrow\quad \hat{\vect{\theta}} &= \argmin_{\vect{\theta}} L(\vect{\theta})
+      = (X^\top X)^{-1} X^\top \vect{y}.
+  \end{align*}
+\end{frame}
+
+\begin{frame}{Two columns}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \begin{itemize}
+        \item A point about the figure.
+        \item A second point.
+        \item A short conclusion.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      % Figure placeholder: replace with \includegraphics[width=\linewidth]{figure}.
+      \centering
+      \fbox{\parbox[c][0.55\textheight][c]{0.9\linewidth}{\centering\small Figure placeholder}}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Reveals}
+  % \pause ends a step: the text after it appears on the next click. Its space
+  % is kept on earlier steps, so nothing moves.
+  A first statement.
+
+  \pause
+  A second statement, on the next click.
+
+  \pause
+  % [<+->] reveals the list one item per click, each item's space kept.
+  \begin{itemize}[<+->]
+    \item First item.
+    \item Second item.
+    \item Third item.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Placement by numbers}
+  % \place{x}{y}[width]{...}: top-left corner at fractions (x, y) of the
+  % slide, origin top-left; width is a fraction of the slide width.
+  \place{0.08}{0.25}[0.4]{A box placed by its top-left corner.}
+  % <2-> makes the second box appear on the next click.
+  \place<2->{0.55}{0.55}[0.35]{A second box that appears on a click.}
+\end{frame}
+
+\end{document}

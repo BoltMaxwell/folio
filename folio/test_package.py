@@ -50,6 +50,13 @@ class PackageTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 package(output)
 
+    def test_archive_ships_starter_deck(self):
+        with tempfile.TemporaryDirectory() as temp:
+            result = package(Path(temp) / 'share')
+            with zipfile.ZipFile(result['archive']) as archive:
+                for name in ('starter/deck/main.tex', 'starter/deck/foliodeck.sty'):
+                    self.assertEqual(archive.read('folio/' + name), (ROOT / name).read_bytes())
+
 
 if __name__ == '__main__':
     unittest.main()

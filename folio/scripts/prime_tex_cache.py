@@ -36,4 +36,12 @@ with tempfile.TemporaryDirectory() as temporary:
     shutil.copytree(Path(__file__).resolve().parents[1] / 'starter/manuscript', starter)
     subprocess.run([executable('tectonic'), '--untrusted', '--synctex', 'main.tex'],
                    cwd=starter, check=True)
+    # And the starter deck, with and without its draft grid, so decks build offline.
+    deck = root / 'deck'
+    shutil.copytree(Path(__file__).resolve().parents[1] / 'starter/deck', deck)
+    subprocess.run([executable('tectonic'), '--untrusted', '--synctex', 'main.tex'],
+                   cwd=deck, check=True)
+    (deck / 'folio-grid.on').write_text('')
+    subprocess.run([executable('tectonic'), '--untrusted', '--synctex', 'main.tex'],
+                   cwd=deck, check=True)
 print('Starter TeX resources cached. App compilation uses --only-cached.')

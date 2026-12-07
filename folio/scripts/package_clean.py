@@ -49,6 +49,11 @@ def build_payload(root=ROOT):
         raw = source.read_bytes()
         payload['starter/manuscript/' + name] = raw
         payload['workspace/manuscript/' + name] = raw
+    for source in sorted((root / 'starter/deck').rglob('*')):
+        if any(p.is_symlink() for p in [source, *source.parents] if p.is_relative_to(root)):
+            raise ValueError('Refusing starter symlink.')
+        if source.is_file():
+            payload[source.relative_to(root).as_posix()] = source.read_bytes()
     # Per-paper override: keeps both bibliographies editable before main.tex cites them.
     override = (root / 'starter/manuscript/.folio.json').read_bytes()
     payload['starter/manuscript/.folio.json'] = override
