@@ -65,6 +65,21 @@ class DeckTests(unittest.TestCase):
         src = '% \\begin{frame}{No}\nx % \\begin{frame}{No}\n\\% \\begin{frame}{Yes}\n'
         self.assertEqual(frame_sources({'a.tex': src}, ['a.tex']), [{'file': 'a.tex', 'line': 3, 'title': 'Yes'}])
 
+    def test_frame_sources_follows_input_between_frames(self):
+        sources = {
+            'main.tex': '\\begin{frame}{A}\\end{frame}\n\\input{part}\n\\begin{frame}{C}\\end{frame}\n',
+            'part.tex': '\\begin{frame}{B}\\end{frame}\n',
+        }
+        got = frame_sources(sources, ['main.tex', 'part.tex'])
+        self.assertEqual([(g['file'], g['line'], g['title']) for g in got],
+                         [('main.tex', 1, 'A'), ('part.tex', 1, 'B'), ('main.tex', 3, 'C')])
+
+    def test_frame_sources_input_cycle_terminates(self):
+        sources = {'a.tex': '\\begin{frame}{A}\\end{frame}\n\\input{b}\n',
+                   'b.tex': '\\input{a.tex}\n\\begin{frame}{B}\\end{frame}\n'}
+        got = frame_sources(sources, ['a.tex', 'b.tex'])
+        self.assertEqual([(g['file'], g['title']) for g in got], [('a.tex', 'A'), ('b.tex', 'B')])
+
     def test_overflow_attributed_to_next_page(self):
         self.assertEqual(overflow_pages(LOG), {4})
 
@@ -77,6 +92,11 @@ class DeckTests(unittest.TestCase):
         self.assertEqual(overflow_pages('Overfull \\vbox x\n\n' + 'q' * 78 + '[\n12\n]'), {12})
         self.assertEqual(overflow_pages('Overfull \\vbox x\n\n' + 'q' * 76 + ' [1\n2\n]'), {12})
         self.assertEqual(overflow_pages('Overfull \\vbox x\n\n] done'), set())
+
+    def test_echoed_bracketed_number_is_not_a_page_marker(self):
+        for echo in ('[0.3]', '[12]'):
+            log = '[1\n] [2\n] [3\n]\nOverfull \\vbox (5pt too high) detected\n' + echo + '\n[4\n]\n'
+            self.assertEqual(overflow_pages(log), {4}, echo)
 
     def test_place_warning_counts_as_overflow(self):
         self.assertEqual(overflow_pages(PLACE_LOG), {9, 10})

@@ -236,13 +236,24 @@ export function DeckStudio() {
     } catch (err) { setNotice((err as Error).message); setError((err as Error).message); }
     finally { setSyncBusy(false); }
   }
+  // A click on the large slide. Beamer's SyncTeX records only each frame's \end{frame}, so a mapped build jumps to the
+  // clicked frame's start the way a thumbnail pick does, keeping the shown step; inverse SyncTeX serves unmapped builds.
+  function slideClicked(number: number, x: number, y: number) {
+    if (mapped && build) void toFrame(frameOfPage(frames, number));
+    else void fromSlide(number, x, y);
+  }
   async function pick(index: number) {
     if (!build) return;
     if (!mapped) { setPage(index + 1); void fromSlide(index + 1, 0.5, 0.5); return; }
     const target = frames[index];
     if (!target) return;
     setPage(target.last);
-    if (!target.file) return;
+    await toFrame(index);
+  }
+  // Move the editor to built frame `index`'s \begin{frame} line (mapped builds), opening its file when needed.
+  async function toFrame(index: number) {
+    const target = frames[index];
+    if (!target?.file) return;
     if (target.file !== state.current.path && !(await openFile(target.file))) return;
     const line = lineOfFrame(frames, index, state.current.path, state.current.content);
     if (line === null) { setNotice(`Slide ${index + 1} is not in the source as edited; compile to refresh the slides.`); return; }
@@ -334,7 +345,7 @@ export function DeckStudio() {
           </div>
         </div>
         {build && pageCount ? <>
-          <DeckSlide build={build} page={shownPage} onSelect={(number, x, y) => void fromSlide(number, x, y)} />
+          <DeckSlide build={build} page={shownPage} onSelect={slideClicked} />
           <DeckStrip build={build} current={frameIndex} onPick={index => void pick(index)} />
         </> : <div className="deck-empty first-build">{status?.building ? <><LoaderCircle className="spinning" /><h2>Preparing your slides</h2><p>The first compile takes a few seconds.</p></> : <><Presentation /><h2>No slides yet</h2><p>{status?.error ? 'The last compile failed; see the build log.' : 'Compile (⌘ ↵) to see the slides.'}</p></>}</div>}
         {dropped && <output className="deck-drop-status">{dropped}</output>}

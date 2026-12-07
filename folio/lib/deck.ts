@@ -31,22 +31,26 @@ export function fileOffset(frames: Frame[], path: string): number | null {
   return i < 0 ? null : i;
 }
 
+// Indices of the built frames whose source is `path`, in build order; the k-th frame start in `path` is own[k].
+function ownFrames(frames: Frame[], path: string): number[] {
+  const own: number[] = [];
+  frames.forEach((f, i) => { if (f.file === path) own.push(i); });
+  return own;
+}
+
 /** Built frame index for the frame containing `line` in the live `text`. */
 export function frameAtCursor(frames: Frame[], path: string, text: string, line: number): number | null {
-  const offset = fileOffset(frames, path);
-  if (offset === null) return null;
+  const own = ownFrames(frames, path);
   const starts = frameStarts(text);
   let k = -1;
   for (let i = 0; i < starts.length && starts[i] <= line; i++) k = i;
-  if (k < 0 || offset + k >= frames.length) return null;
-  return offset + k;
+  return k < 0 ? null : own[k] ?? null;
 }
 
 /** Live 1-based line of built frame `index` in `path`, or null. */
 export function lineOfFrame(frames: Frame[], index: number, path: string, text: string): number | null {
-  const offset = fileOffset(frames, path);
-  if (offset === null || index < offset || frames[index]?.file !== path) return null;
-  return frameStarts(text)[index - offset] ?? null;
+  const k = ownFrames(frames, path).indexOf(index);
+  return k < 0 ? null : frameStarts(text)[k] ?? null;
 }
 
 /** Frame index for a 1-based PDF page. */

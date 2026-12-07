@@ -3,9 +3,11 @@
 Pure helpers; a build calls `frame_table` after a real compile and stores the result in the build metadata.
 """
 import re
+from pathlib import PurePosixPath
 
 NAV_FRAME = re.compile(r'\\beamer@framepages\s*\{(\d+)\}\s*\{(\d+)\}')
 BEGIN_FRAME = re.compile(r'\\begin\{frame\}')
+FRAME_OR_INPUT = re.compile(r'\\begin\{frame\}|\\(?:input|include)\s*\{([^{}]*)\}')
 OVERLAY_OPTIONS = re.compile(r'[ \t]*(?:<[^>]*>)?[ \t]*(?:\[[^\]]*\])?[ \t]*\{')
 FRAMETITLE = re.compile(r'\\frametitle\s*(?:<[^>]*>)?\s*(?:\[[^\]]*\])?\s*\{')
 LOG_EVENT = re.compile(r'(Overfull \\vbox|Package foliodeck Warning: placed box leaves the slide)|\[(\d+)(?![\d\w])')
@@ -45,23 +47,46 @@ def _group(text, start):
     return None
 
 
-def frame_sources(sources, order):
-    """One {'file', 'line', 'title'} per `\\begin{frame}` outside comments, files in `order`, 1-based lines."""
+def _file_frames(name, text):
+    """{'file', 'line', 'title'} for each `\\begin{frame}` in one file's uncommented `text`, in order."""
     out = []
-    for name in order:
-        text = '\n'.join(_uncomment(l) for l in sources.get(name, '').split('\n'))
-        starts = [m for m in BEGIN_FRAME.finditer(text)]
-        for k, m in enumerate(starts):
-            title = ''
-            opts = OVERLAY_OPTIONS.match(text, m.end())
-            if opts:
-                title = _group(text, opts.end() - 1) or ''
+    starts = [m for m in BEGIN_FRAME.finditer(text)]
+    for k, m in enumerate(starts):
+        title = ''
+        opts = OVERLAY_OPTIONS.match(text, m.end())
+        if opts:
+            title = _group(text, opts.end() - 1) or ''
+        else:
+            end = starts[k + 1].start() if k + 1 < len(starts) else len(text)
+            ft = FRAMETITLE.search(text, m.end(), end)
+            if ft:
+                title = _group(text, ft.end() - 1) or ''
+        out.append({'file': name, 'line': text.count('\n', 0, m.start()) + 1, 'title': title})
+    return out
+
+
+def frame_sources(sources, order):
+    """One {'file', 'line', 'title'} per `\\begin{frame}` outside comments, 1-based lines within each file.
+
+    Frames are listed in typeset order: from `order[0]`, following `\\input`/`\\include` where they appear (each file
+    once). Files in `order` the walk never reaches follow, in order; a reference to a file not in `sources` is skipped."""
+    out, seen = [], set()
+
+    def walk(name):
+        if name in seen or name not in sources:
+            return
+        seen.add(name)
+        text = '\n'.join(_uncomment(l) for l in sources[name].split('\n'))
+        frames = iter(_file_frames(name, text))
+        for m in FRAME_OR_INPUT.finditer(text):
+            if m.group(1) is None:
+                out.append(next(frames))
             else:
-                end = starts[k + 1].start() if k + 1 < len(starts) else len(text)
-                ft = FRAMETITLE.search(text, m.end(), end)
-                if ft:
-                    title = _group(text, ft.end() - 1) or ''
-            out.append({'file': name, 'line': text.count('\n', 0, m.start()) + 1, 'title': title})
+                target = m.group(1).strip()
+                walk(target if PurePosixPath(target).suffix else target + '.tex')
+
+    for name in order:
+        walk(name)
     return out
 
 
@@ -78,14 +103,22 @@ def _unwrap(log):
 
 
 def overflow_pages(log):
-    """Pages shipped right after an `Overfull \\vbox` or a foliodeck off-slide warning, from the `[n` page markers."""
+    """Pages shipped right after an `Overfull \\vbox` or a foliodeck off-slide warning, from the `[n` page markers.
+
+    Only the next page in sequence counts as a marker, so an echoed `[0.3]` or `[12]` is ignored. The sequence starts
+    at 1, or at the first marker when the log holds no `[1` (a fragment)."""
+    events = list(LOG_EVENT.finditer(_unwrap(log)))
+    numbers = [int(m.group(2)) for m in events if not m.group(1)]
+    expected = 1 if 1 in numbers or not numbers else numbers[0]
     pages, pending = set(), False
-    for m in LOG_EVENT.finditer(_unwrap(log)):
+    for m in events:
         if m.group(1):
             pending = True
-        elif pending:
-            pages.add(int(m.group(2)))
-            pending = False
+        elif int(m.group(2)) == expected:
+            expected += 1
+            if pending:
+                pages.add(expected - 1)
+                pending = False
     return pages
 
 

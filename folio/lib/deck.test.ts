@@ -63,3 +63,13 @@ test('stepPage clamps to 1..pageCount', () => {
   assert.equal(stepPage(built, 2, 1, 5), 3);
   assert.equal(stepPage([], 1, 1, 0), 1);
 });
+test('an \\input between two frames of main.tex: main maps through its own frames', () => {
+  // main.tex: frame A, \input{part}, frame C ; part.tex: frame B. Built order A, B, C.
+  const frames = [fr('main.tex', 1, 1), fr('part.tex', 1, 2), fr('main.tex', 3, 3)];
+  const main = '\\begin{frame}{A}\\end{frame}\n\\input{part}\n\\begin{frame}{C}\\end{frame}\n';
+  assert.equal(frameAtCursor(frames, 'main.tex', main, 3), 2);
+  assert.equal(frameAtCursor(frames, 'main.tex', main, 1), 0);
+  assert.equal(frameAtCursor(frames, 'part.tex', '\\begin{frame}{B}\\end{frame}\n', 1), 1);
+  assert.equal(lineOfFrame(frames, 2, 'main.tex', main), 3);
+  assert.equal(lineOfFrame(frames, 1, 'main.tex', main), null);
+});
