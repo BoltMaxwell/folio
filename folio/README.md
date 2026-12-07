@@ -94,9 +94,10 @@ show it full screen in any PDF viewer: each click is the next page.
 
 Decks also compile from cached TeX resources. Setup primes everything the
 starter deck uses (`.venv/bin/python scripts/prime_tex_cache.py` repeats it). A
-package the deck has not used before fails with a message naming that script;
-the script only covers the starters, so fetch a new package by compiling a copy
-of the deck's `manuscript` folder once online with `tectonic --untrusted main.tex`.
+package the deck has not used before, or a misspelt package name, fails with a
+message that says so: the script only covers the starters, so fetch a new package
+by compiling a copy of the deck's `manuscript` folder once online with
+`tectonic --untrusted main.tex`.
 
 ## Refine sentence
 

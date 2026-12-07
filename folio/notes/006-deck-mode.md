@@ -1,6 +1,6 @@
 # 006 — Deck mode: slide decks in Folio
 
-2026-12-07. Design, awaiting approval. Background and the tool comparison that
+2026-12-07. Design, approved 2026-12-07; built on branch deck-mode. Background and the tool comparison that
 led here: `~/presentations/slide-tooling/notes/001-slide-tooling-options.md`.
 
 ## Intent
@@ -266,8 +266,13 @@ same, so the author sees the agent's save arrive without a conflict.
 
 `scripts/prime_tex_cache.py` is extended to prime `starter/deck` as well.
 Deck creation stays asynchronous like paper creation. When a deck build fails
-because a package is not cached, the error shown on the deck screen leads with a
-line naming the priming script, ahead of the raw TeX log.
+because a package is not cached, the error shown on the deck screen leads with
+this line, ahead of the raw TeX log:
+
+> A package this deck uses is not in the offline TeX cache, or its name is
+> misspelt. To fetch it, compile once online: run `tectonic --untrusted main.tex`
+> in a copy of the deck's manuscript folder. scripts/prime_tex_cache.py restores
+> only the starter's packages.
 
 ## Testing
 
@@ -331,3 +336,18 @@ this note's calls, not the user's, unless marked.
 - Thumbnail and draft image sizes, within reason.
 - Updating `README.md`, `AGENTS.md` ("What must keep working" gains deck mode),
   the `folio-latex` skill, and `notes/000-index.md`.
+
+## As built
+
+Where the build on branch `deck-mode` differs from, or settles, the design above:
+
+- Thumbnails use the page-image route with a width, `/build/<id>/page/<n>.png?w=320`,
+  rather than a separate thumbnail route (noted inline above).
+- A cursor between two frames (after one `\end{frame}`, before the next
+  `\begin{frame}`) selects the earlier frame rather than leaving the slide
+  unchanged.
+- Clicking the large slide jumps to the frame's start (its `\begin{frame}` line)
+  and keeps the shown step, because Beamer's SyncTeX records only the frame's end.
+  Inverse SyncTeX is used only for builds whose frames are not mapped to source.
+- Decks written with `\frame{...}` or with `\maketitle` outside a frame
+  environment fall back to one slide per page without source mapping.
