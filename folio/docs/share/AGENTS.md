@@ -17,6 +17,11 @@ warm theme, loopback binding, origin checks, path allowlists, symlink rejection,
 and cached/untrusted compilation. No public HTTP exposure, hosted model proxy,
 background AI work, remote Git push, or purchases without a separate user request.
 
+Slide decks (`kind: "deck"`) change through the draft loop in
+`scripts/deck_draft.py`: read the file and its version, build a scratch copy
+privately, read the slide PNGs, and save once through `POST /file` with that
+version. Look at every changed slide before saving.
+
 Test changes in temporary papers and on unused ports. Never use a real paper as
 a fixture, terminate another server, or start AI reviews just to test the UI.
 Run unit/HTTP tests, the native compiler/navigation check, TypeScript checking,

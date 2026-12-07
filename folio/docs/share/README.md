@@ -48,6 +48,17 @@ The compiler uses cached TeX resources with untrusted mode enabled. New packages
 may require explicitly downloading additional TeX resources outside the editor.
 Compilation errors retain the last successful PDF and do not discard source.
 
+## Slide decks
+
+The **+** button beside the project menu creates a paper or, with **Deck
+(slides)** chosen, a Beamer slide deck. A deck opens on its own screen: source on
+the left, the current slide on the right, a strip of every slide below. Click a
+slide to jump to its source; `\place{x}{y}[width]{content}` from the starter's
+`foliodeck.sty` positions a box by fractions of the slide. To present, download
+the PDF and show it full screen; each click is the next page. A package the deck
+has not used before needs one online compile of a copy of the deck's `manuscript`
+folder with `tectonic --untrusted main.tex`.
+
 ## Refine sentence
 
 The **Review** pane takes the PDF's place while it is open; the sparkle button in the
