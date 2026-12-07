@@ -6,6 +6,7 @@ import tempfile
 import unittest
 
 from folio_config import executable
+from latex_server import MISSING_PACKAGE
 
 ROOT = Path(__file__).resolve().parent
 STARTER = ROOT / 'starter' / 'deck'
@@ -27,9 +28,9 @@ def build(source):
     return result, out
 
 
-def missing_resource(result):
-    text = result.stdout + result.stderr
-    return re.search(r'not found|not available|only-cached|could not be found', text, re.I)
+def cache_miss(result):
+    """Package-type files the compiler could not find that the starter does not ship either: a TeX cache miss."""
+    return [name for name in MISSING_PACKAGE.findall(result.stdout + result.stderr) if not (STARTER / name).exists()]
 
 
 def page_text(pdf, page):
@@ -50,7 +51,7 @@ class DeckStarterTests(unittest.TestCase):
             source = Path(temp) / 'deck'
             shutil.copytree(STARTER, source)
             result, _ = build(source)
-        if result.returncode and missing_resource(result):
+        if result.returncode and cache_miss(result):
             raise unittest.SkipTest(NOT_CACHED)
 
     def setUp(self):
@@ -100,6 +101,21 @@ class DeckStarterTests(unittest.TestCase):
         text = page_text(self.compile() / 'main.pdf', 1)
         for label in ('0.1', '0.5', '0.9'):
             self.assertIn(label, text)
+
+
+class CacheMissTests(unittest.TestCase):
+    """Only a package-type file missing from both the TeX cache and the starter skips the starter tests."""
+
+    def outcome(self, text):
+        return subprocess.CompletedProcess([], 1, stdout=text, stderr='')
+
+    def test_missing_cached_package_skips(self):
+        self.assertTrue(cache_miss(self.outcome("! LaTeX Error: File `beamer.cls' not found.")))
+
+    def test_other_failures_do_not_skip(self):
+        self.assertFalse(cache_miss(self.outcome("! LaTeX Error: File `foliodeck.sty' not found.")))
+        self.assertFalse(cache_miss(self.outcome("! LaTeX Error: File `figure.tex' not found.")))
+        self.assertFalse(cache_miss(self.outcome('! Undefined control sequence. Reference not found.')))
 
 
 if __name__ == '__main__':

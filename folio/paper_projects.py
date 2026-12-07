@@ -14,12 +14,13 @@ from paper_versions import PaperVersions
 STARTERS = {'paper': ROOT / 'starter' / 'manuscript', 'deck': ROOT / 'starter' / 'deck'}
 DECK_AGENTS = (
     'This is a slide deck compiled from Beamer (main.tex, foliodeck.sty). Do not read or edit other projects.\n'
-    'Draft loop: read the file and its version, edit a scratch copy, run scripts/deck_draft.py on it\n'
+    'Draft loop: read the file and its version, edit a scratch copy, run ' + str(ROOT / 'scripts' / 'deck_draft.py') + ' on it\n'
     '(add --grid when judging position), look at the PNGs, and repeat until nothing is clipped,\n'
     'overlapping or flagged. Then save once through POST /file with the version and trigger one compile;\n'
     'a deck compiling after an agent save is expected.\n'
     'Reveals: use \\pause, [<+->], \\onslide and \\uncover, which keep the hidden content\'s space; not \\only.\n'
-    'Placement: \\place{x}{y}[width]{content}, x and y as fractions of the slide width and height from the top left.\n')
+    'Placement: \\place{x}{y}[width]{content}, x and y as fractions of the slide width and height from the top left.\n'
+    'A \\place written after a \\pause needs its own overlay, such as \\place<3->, or it shows on the earlier steps.\n')
 
 
 class Projects:
@@ -85,12 +86,14 @@ class Projects:
                 if not target.exists():
                     target.parent.mkdir(parents=True, exist_ok=True)
                     target.touch()
-            atomic(root / 'AGENTS.md', '# Deck workspace\n\nThis deck is ' + name.strip() + ' (project ID ' + identifier + ').\n' + DECK_AGENTS
-                   if kind == 'deck' else
-                   '# Paper workspace\n\nThis paper is ' + name.strip() + ' (project ID ' + identifier + ').\n'
-                   'Do not read or edit other papers. Preserve scientific meaning and do not invent evidence.\n'
-                   'For writing, read ' + str(ROOT / '.agents/skills/math-paper-writing/SKILL.md') + '.\n'
-                   'Folio review sessions are read-only; return proposals, never edit files directly.\n')
+            if kind == 'deck':
+                agents = '# Deck workspace\n\nThis deck is ' + name.strip() + ' (project ID ' + identifier + ').\n' + DECK_AGENTS
+            else:
+                agents = ('# Paper workspace\n\nThis paper is ' + name.strip() + ' (project ID ' + identifier + ').\n'
+                          'Do not read or edit other papers. Preserve scientific meaning and do not invent evidence.\n'
+                          'For writing, read ' + str(ROOT / '.agents/skills/math-paper-writing/SKILL.md') + '.\n'
+                          'Folio review sessions are read-only; return proposals, never edit files directly.\n')
+            atomic(root / 'AGENTS.md', agents)
             deck = {'kind': 'deck'} if kind == 'deck' else {}
             self.items.append({'id': identifier, 'name': name.strip(), 'root': str(root), **deck})
             self.persist()

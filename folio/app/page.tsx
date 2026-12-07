@@ -393,7 +393,7 @@ function LatexStudio() {
 export default function Home() {
   const [kind, setKind] = useState<'paper' | 'deck' | null>(null);
   useEffect(() => {
-    fetch('/latex-api/projects', { cache: 'no-store' })
+    fetch('/latex-api/projects', { cache: 'no-store', signal: AbortSignal.timeout(5000) })
       .then(response => response.ok ? response.json() as Promise<{ projects: { id: string; kind?: string }[] }> : Promise.reject(new Error('Projects unavailable')))
       .then(listing => setKind(listing.projects.find(project => project.id === currentProject())?.kind === 'deck' ? 'deck' : 'paper'))
       .catch(() => setKind('paper'));

@@ -94,14 +94,14 @@ def run(args):
     if 'error' in result:
         log = (result.get('log') or result['error']).splitlines()
         print('\n'.join(log[-60:]))
-        print(result['error'], file=sys.stderr)
+        print(result['error'].split('\n', 1)[0], file=sys.stderr)  # The log tail is already on stdout.
         return 1
     build = result['build']
     frames = build.get('frames') or []
     mapped = build.get('mapped', False)
-    if not frames:  # paper-like or unmapped metadata: one entry per page
+    if not frames:  # metadata without frames: one entry per page
         frames = [{'first': p, 'last': p, 'file': None, 'line': None, 'title': ''}
-                  for p in range(1, build['pages'] + 1)]
+                  for p in range(1, len(build['pages']) + 1)]
         mapped = False
     overflow = set(build.get('overflow') or [])
     print(f"draft {build['id']}")

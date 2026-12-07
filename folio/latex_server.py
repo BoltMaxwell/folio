@@ -59,7 +59,9 @@ SOURCE_SUFFIXES = {'.tex', '.bib'}
 REFERENCE = re.compile(r'\\(input|include|bibliography|addbibresource)\s*\{([^{}]*)\}')
 HEADINGS = [re.compile(r'\\' + level + r'\*?\s*(?:\[[^\]]*\])?\s*\{') for level in ('(?:chapter|section)', 'subsection')]
 MAIN_FILE = 'main.tex'
-PRIMING_HINT = 'A LaTeX package this deck uses is not cached. Run scripts/prime_tex_cache.py, or compile the deck once online.\n'
+PRIMING_HINT = ('A package this deck uses is not in the offline TeX cache, or its name is misspelt. To fetch it, compile once '
+                'online: run `tectonic --untrusted main.tex` in a copy of the deck\'s manuscript folder. '
+                'scripts/prime_tex_cache.py restores only the starter\'s packages.\n')
 # Tectonic 0.17 under --only-cached reports a package missing from its cache exactly like LaTeX reports any missing file.
 MISSING_PACKAGE = re.compile(r"File `([^`']+\.(?:sty|cls|clo|def|fd|cfg|ldf))' not found")
 PAGE_WIDTHS = {320, 1600, 2400}

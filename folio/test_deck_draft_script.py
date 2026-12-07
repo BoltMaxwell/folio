@@ -5,6 +5,7 @@ import sys
 import tempfile
 import threading
 import unittest
+import unittest.mock
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -123,6 +124,25 @@ class DeckDraftScriptTests(unittest.TestCase):
         self.assertIn('Undefined control sequence', done.stdout + done.stderr)
         self.assertLessEqual(len(done.stdout.splitlines()), 60)
         self.assertFalse(self.out.exists())
+
+    def test_compile_error_prints_only_first_error_line_to_stderr(self):
+        self.fake.fail = '\n'.join(f'line {i}' for i in range(100)) + '\nerror: main.tex:3: Undefined control sequence.'
+        done = self.script('--out', str(self.out))
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual(len(done.stderr.splitlines()), 1, done.stderr[:500])
+
+    def test_unmapped_build_without_frames_lists_one_entry_per_page(self):
+        import latex_server
+        with unittest.mock.patch.object(latex_server, 'frame_table',
+                                        lambda *a: {'frames': [], 'overflow': [], 'mapped': False}):
+            done = self.script('--out', str(self.out))
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn('frames not mapped to source; one entry per page', done.stdout)
+        rows = [l for l in done.stdout.splitlines() if 'steps' in l]
+        self.assertEqual(len(rows), 2)
+        for row in rows:
+            self.assertIn('  -  ', row)
+            self.assertNotIn('main.tex:', row)
 
     def test_offline_exits_2(self):
         done = self.script('--out', str(self.out), port=free_port())

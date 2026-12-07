@@ -1,12 +1,16 @@
+import json
 import tempfile
+import threading
 import unittest
+import urllib.error
+import urllib.request
 from pathlib import Path
 from unittest.mock import patch
 
 import paper_projects
 from folio_config import DEFAULT_EDITABLE as EDITABLE
-from latex_server import Workspace
-from paper_projects import Projects
+from latex_server import LocalHTTPServer, Workspace
+from paper_projects import Projects, project_handler
 
 
 class DeckProjectTests(unittest.TestCase):
@@ -40,6 +44,9 @@ class DeckProjectTests(unittest.TestCase):
         self.assertEqual(ws.kind, 'deck')
         self.assertIn('\\begin{frame}', (ws.project / 'main.tex').read_text())
         self.assertIn('deck', (ws.root / 'AGENTS.md').read_text().lower())
+        agents = (ws.root / 'AGENTS.md').read_text()
+        self.assertIn(str(paper_projects.ROOT / 'scripts' / 'deck_draft.py'), agents)
+        self.assertIn('<3->', agents)  # a \\place after a \\pause needs its own overlay
 
     def test_create_rejects_unknown_kind(self):
         with self.assertRaises(ValueError):
@@ -58,3 +65,32 @@ class DeckProjectTests(unittest.TestCase):
         self.assertNotIn('kind', made)
         self.assertNotIn('kind', next(p for p in self.projects.items if p['id'] == made['id']))
         self.assertIn('Paper workspace', (self.projects.get(made['id']).root / 'AGENTS.md').read_text())
+
+    def test_create_route_over_http_takes_kind(self):
+        server = LocalHTTPServer(('127.0.0.1', 0), project_handler(self.projects))
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        self.addCleanup(lambda: (server.shutdown(), server.server_close(), worker.join(10)))
+
+        def post(body):
+            request = urllib.request.Request(f'http://127.0.0.1:{server.server_port}/latex-api/projects',
+                                             json.dumps(body).encode(), method='POST',
+                                             headers={'Content-Type': 'application/json', 'X-Folio-Write': '1'})
+            try:
+                with urllib.request.urlopen(request, timeout=10) as response:
+                    return response.status, json.load(response)
+            except urllib.error.HTTPError as error:
+                return error.code, json.load(error)
+
+        with patch.object(Workspace, 'compile'):
+            status, paper = post({'name': 'Plain'})
+            self.assertEqual(status, 200)
+            self.assertNotIn('kind', paper)
+            self.assertEqual(self.projects.get(paper['id']).kind, 'paper')
+            status, deck = post({'name': 'Talk', 'kind': 'deck'})
+            self.assertEqual(status, 200)
+            self.assertEqual(deck['kind'], 'deck')
+            self.assertEqual(self.projects.get(deck['id']).kind, 'deck')
+            status, error = post({'name': 'Poster', 'kind': 'poster'})
+            self.assertEqual(status, 400)
+            self.assertIn('kind', error['error'])

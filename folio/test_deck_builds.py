@@ -14,10 +14,9 @@ from pypdf import PdfWriter
 
 import paper_projects
 from folio_config import DEFAULT_EDITABLE as EDITABLE
-from latex_server import Workspace, LocalHTTPServer
+from latex_server import PRIMING_HINT as HINT, Workspace, LocalHTTPServer
 from paper_projects import Projects, project_handler
 
-HINT = 'A LaTeX package this deck uses is not cached. Run scripts/prime_tex_cache.py, or compile the deck once online.\n'
 DECK = ('\\documentclass{beamer}\n\\begin{document}\n'
         '\\begin{frame}{One}a\\end{frame}\n\\begin{frame}{Two}b\\end{frame}\n\\end{document}\n')
 RUN = subprocess.run  # latex_server.subprocess is the module itself, so Git must still reach the real one.
@@ -234,17 +233,18 @@ class DeckBuildTests(unittest.TestCase):
         result = self.deck.draft({})
         self.assertTrue(result['error'].startswith(HINT))
         self.assertIn("chemfig.sty' not found", result['error'])
+        self.assertIn('misspelt', result['error'])  # The hint also covers a mistyped package name.
         self.deck._compile(self.deck.sources(), self.deck.revision)
         self.assertTrue(self.deck.last_error.startswith(HINT))
         self.assertLessEqual(len(self.deck.last_error), 14000)
         self.fake.fail = "error: main.tex:2: ! LaTeX Error: File `chapterz.tex' not found.\n"
-        self.assertNotIn('not cached', self.deck.draft({})['error'])
+        self.assertNotIn(HINT, self.deck.draft({})['error'])
         (self.deck.project / 'mymacros.sty').write_text('')  # A local package that exists is no cache miss.
         self.fake.fail = "error: main.tex:2: ! LaTeX Error: File `mymacros.sty' not found.\n"
-        self.assertNotIn('not cached', self.deck.draft({})['error'])
+        self.assertNotIn(HINT, self.deck.draft({})['error'])
         self.fake.fail = missing
         self.paper._compile(self.paper.sources(), self.paper.revision)
-        self.assertNotIn('not cached', self.paper.last_error)
+        self.assertNotIn(HINT, self.paper.last_error)
 
     def test_draft_route_over_http(self):
         server = LocalHTTPServer(('127.0.0.1', 0), project_handler(self.projects))
