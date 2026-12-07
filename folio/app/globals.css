@@ -148,3 +148,30 @@ button,a,select { touch-action:manipulation; } button { cursor:pointer; } button
 .objective-no-solution { font-size:.625rem; }
 @container pdf-pane (max-width:540px) { .document-tabs .pdf-commandbar { gap:5px; }.document-tab-list[data-slot=tabs-list] { width:100%; }.document-tab[data-slot=tabs-trigger] { flex:1; }.document-tabs .pdf-command-actions { width:100%; margin:0; justify-content:space-between; } }
 @media (pointer:coarse) { .document-tab-list[data-slot=tabs-list] { height:42px; }.document-tab[data-slot=tabs-trigger] { height:36px; } }
+
+/* Deck screen (components/deck-studio.tsx, deck-slide.tsx): the paper screen's panes, colours and controls, plus a fitted slide and a thumbnail strip. */
+.deck-pane { position:relative; }
+.deck-counter { display:flex; align-items:center; }
+.deck-count { min-width:52px; text-align:center; font-variant-numeric:tabular-nums; color:var(--ink); }
+.deck-step { padding:0 6px; font-size:.58rem; color:var(--muted); white-space:nowrap; font-variant-numeric:tabular-nums; }
+.deck-stage { flex:1; min-height:0; display:flex; align-items:center; justify-content:center; padding:14px; background:var(--bg); container-type:size; }
+.deck-paper { position:relative; max-width:100%; max-height:100%; background:#fff; box-shadow:0 5px 18px #0002; }
+.deck-paper img { display:block; width:100%; height:100%; opacity:0; cursor:pointer; }
+.deck-paper img.loaded { opacity:1; }
+.deck-strip { flex:none; display:flex; gap:9px; overflow-x:auto; padding:9px 12px 11px; border-top:1px solid var(--line); background:var(--raised); scrollbar-width:thin; scrollbar-color:var(--line) transparent; }
+.deck-thumb { position:relative; flex:none; width:118px; padding:0; border:2px solid transparent; border-radius:4px; background:#fff; box-shadow:0 1px 4px #0002; cursor:pointer; }
+.deck-thumb img { display:block; width:100%; height:auto; border-radius:2px; }
+.deck-thumb:hover { border-color:var(--line); }
+.deck-thumb[aria-pressed=true] { border-color:var(--accent); }
+.deck-thumb-number { position:absolute; left:4px; bottom:3px; font-size:.5rem; color:var(--muted); background:#fffd; padding:0 4px; border-radius:3px; }
+.deck-badge { position:absolute; top:3px; min-width:16px; height:16px; padding:0 4px; border-radius:8px; font-size:.5rem; line-height:16px; font-weight:600; text-align:center; color:#fff; }
+.deck-overflow { left:3px; background:var(--danger); }
+.deck-steps { right:3px; background:var(--muted); }
+.deck-empty { align-self:center; }
+.deck-empty svg { width:26px; height:26px; }
+.deck-drop-status { position:absolute; left:50%; bottom:150px; transform:translateX(-50%); max-width:90%; padding:8px 14px; font-size:.65rem; color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:7px; box-shadow:0 4px 20px #0003; }
+.deck-dragging .latex-workspace { outline:2px dashed var(--accent); outline-offset:4px; border-radius:12px; }
+.paper-modal .paper-kind { display:flex; gap:18px; border:0; margin:0 0 6px; padding:0; }
+.paper-modal .paper-kind legend { font-size:14px; color:var(--muted); margin-bottom:6px; padding:0; }
+.paper-modal .paper-kind label { display:flex; align-items:center; gap:6px; }
+.paper-modal .paper-kind input { width:auto; margin:0; padding:0; }

@@ -12,6 +12,7 @@ import { ObjectivesPane } from '@/components/objectives-pane';
 import { AssistantPane } from '@/components/assistant-pane';
 import { LineEditsScreen } from '@/components/line-edits';
 import { PaperSwitcher } from '@/components/paper-switcher';
+import { DeckStudio } from '@/components/deck-studio';
 import { Sparkles } from 'lucide-react';
 import { requestObjectiveSolution } from '@/lib/manual-navigation';
 import { applyRefine } from '@/lib/refine';
@@ -59,7 +60,7 @@ async function api<T>(path: string, body?: unknown): Promise<T> {
   }
 }
 
-export default function LatexStudio() {
+function LatexStudio() {
   const [status, setStatus] = useState<Status | null>(null);
   const [source, setSource] = useState<Source>({ path: 'manuscript.tex', content: '', version: '' });
   const [loaded, setLoaded] = useState(false);
@@ -385,4 +386,18 @@ export default function LatexStudio() {
       onSubmitted={path => { if (path === state.current.path) void openFile(path); }} onCompile={() => void compile()} />}<ObjectivesPane open={objectivesOpen} onClose={() => setObjectivesOpen(false)} onSource={openObjectiveSource} onSolution={openObjectiveSolution} />
     </div>
   </main>;
+}
+
+// Chooser: the deck screen for deck projects, the paper screen otherwise (including when the listing fails), and nothing
+// until the project's kind is known, so neither screen flashes in place of the other.
+export default function Home() {
+  const [kind, setKind] = useState<'paper' | 'deck' | null>(null);
+  useEffect(() => {
+    fetch('/latex-api/projects', { cache: 'no-store' })
+      .then(response => response.ok ? response.json() as Promise<{ projects: { id: string; kind?: string }[] }> : Promise.reject(new Error('Projects unavailable')))
+      .then(listing => setKind(listing.projects.find(project => project.id === currentProject())?.kind === 'deck' ? 'deck' : 'paper'))
+      .catch(() => setKind('paper'));
+  }, []);
+  if (!kind) return null;
+  return kind === 'deck' ? <DeckStudio /> : <LatexStudio />;
 }
