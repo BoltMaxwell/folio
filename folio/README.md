@@ -48,6 +48,56 @@ The compiler uses cached TeX resources with untrusted mode enabled. New packages
 may require explicitly downloading additional TeX resources outside the editor.
 Compilation errors retain the last successful PDF and do not discard source.
 
+## Slide decks
+
+The **+** button beside the project menu creates a paper or, with **Deck
+(slides)** chosen, a slide deck. A deck is a Beamer presentation in `main.tex`
+and opens on its own screen: source on the left, the current slide on the right,
+a strip of every slide below. Click a slide to jump to its source; moving the
+cursor into a frame selects its slide. Saving does not compile; press **⌘↵** or
+**Recompile**.
+
+A reveal is written once and becomes one PDF page per click. `\pause` and
+`[<+->]` keep the hidden lines' space, so nothing moves between clicks (so do
+`\onslide` and `\uncover`; avoid `\only`, which makes the slide jump):
+
+```latex
+\begin{frame}{Result}
+  The claim.
+
+  \pause
+  The evidence, on the next click.
+
+  \pause
+  \begin{itemize}[<+->]
+    \item Then one item per click.
+    \item And the next.
+  \end{itemize}
+\end{frame}
+```
+
+`\place{x}{y}[width]{...}` puts a box with its top-left corner at fractions of
+the slide, measured from the top-left; the width is a fraction of the slide
+width. Add an overlay to make it appear on a click:
+
+```latex
+\place{0.08}{0.25}[0.4]{A box placed by its top-left corner.}
+\place<2->{0.55}{0.55}[0.35]{A second box that appears on a click.}
+```
+
+A frame with reveals shows `step 2 / 3` beside the slide counter; the arrow keys
+and the arrows beside it walk through the clicks. A number on a thumbnail is the
+frame's click count, and **!** means its content runs off the slide. Dropping an
+image on the deck screen stores it in the deck's `figures/` folder; write the
+`\includegraphics{figures/name.png}` yourself. To present, download the PDF and
+show it full screen in any PDF viewer: each click is the next page.
+
+Decks also compile from cached TeX resources. Setup primes everything the
+starter deck uses (`.venv/bin/python scripts/prime_tex_cache.py` repeats it). A
+package the deck has not used before fails with a message naming that script;
+the script only covers the starters, so fetch a new package by compiling a copy
+of the deck's `manuscript` folder once online with `tectonic --untrusted main.tex`.
+
 ## Refine sentence
 
 The **Review** pane takes the PDF's place while it is open; the sparkle button in the

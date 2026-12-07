@@ -18,6 +18,12 @@ whole-file review behind its header toggle), the ChatGPT MCP bridge, per-paper
 Git history, and multi-paper routing. The Chat, Figures and References screens
 were removed from the UI; their backend routes still serve the MCP bridge.
 
+Deck mode: deck projects (`kind: "deck"`) on their own screen (editor, current
+slide, thumbnail strip with step counts and `!` overflow marks, figure drop), the
+draft endpoint and `scripts/deck_draft.py`, `\place` and the draft-only grid in
+`starter/deck/foliodeck.sty`, and the starter deck compiling from the cache. The
+paper screen and paper builds stay exactly as they are.
+
 ## AI runs
 
 Sol runs through the Codex CLI and Opus through the `claude` CLI, chosen per
@@ -32,6 +38,23 @@ Preserve the compact warm theme, loopback binding, origin checks and the
 `X-Folio-Write` header, path allowlists, symlink rejection, and cached/untrusted
 compilation. No public HTTP exposure, hosted model proxy, background AI work,
 remote Git push, or purchases without a separate user request.
+
+## Decks
+
+An agent changes a deck through the draft loop: read the file and its version
+(`scripts/deck_draft.py <id> --read main.tex`), edit a scratch copy, build it
+privately with `scripts/deck_draft.py <id> --file main.tex=<copy> --out <dir>`
+(add `--grid` when judging position), and read the slide PNGs. Repeat until
+nothing is clipped, overlapping or flagged `OVERFLOW`. Look at every changed
+slide before saving: the overflow flag does not catch two boxes overlapping or a
+box pushed past the left or top edge. Then save once through `POST /file` with
+the version read first, so the conflict check and Git snapshot run, and trigger
+one compile. For decks that compile after an agent save is expected; for papers
+the rule above is unchanged. A draft never writes the project, `latest` or the
+building flag the author's screen watches; keep it that way.
+
+Test deck changes on temporary decks (`POST /latex-api/projects` with
+`"kind": "deck"`) on unused ports, never on the author's decks.
 
 ## Testing
 

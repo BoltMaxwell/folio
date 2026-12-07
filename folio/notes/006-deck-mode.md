@@ -166,7 +166,9 @@ Paper builds do not compute any of this and their metadata is unchanged.
 Thumbnails: a new route serves a small PNG per page
 (`/build/<id>/thumb/<n>.png`, about 320 px wide, cached like page images). The
 strip shows the last page of each frame, since that is the fully revealed
-slide.
+slide. (As built, 2026-12-07: there is no separate thumbnail route; the strip
+uses the page-image route with a width, `/build/<id>/page/<n>.png?w=320`, each
+width rendered and cached on its own; `deck_draft.py` fetches `?w=1600`.)
 
 ### Deck screen
 
