@@ -635,7 +635,12 @@ def handler(workspace):
                 elif self.path == '/latex-api/compile':
                     self.json(workspace.compile())
                 elif self.path == '/latex-api/draft':
-                    self.json(workspace.draft(body['files'], body.get('grid', False)))
+                    try:
+                        drafted = workspace.draft(body['files'], body.get('grid', False))
+                    except (ValueError, KeyError, TypeError) as error:
+                        self.json({'error': str(error)}, 400)  # Bad draft input; compile failures come back as 200.
+                    else:
+                        self.json(drafted)
                 elif self.path == '/latex-api/objectives/update':
                     self.json(workspace.objectives.update(body['id'], body['version'], body['patch']))
                 elif self.path == '/latex-api/objectives/create':

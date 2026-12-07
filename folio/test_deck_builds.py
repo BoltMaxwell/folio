@@ -274,11 +274,23 @@ class DeckBuildTests(unittest.TestCase):
                 post(self.deck_id, {'files': {}}, write=False)
             self.assertEqual(refused.exception.code, 403)
             refused.exception.close()
-            with self.assertRaises(urllib.error.HTTPError) as paper:
-                post(self.paper.project_id, {'files': {}})
-            self.assertEqual(paper.exception.code, 409)
-            self.assertIn('Drafts are for deck projects.', json.load(paper.exception)['error'])
-            paper.exception.close()
+            builds, calls = self.builds(self.deck), len(self.fake.calls)
+            for project, body, message in [
+                    (self.paper.project_id, {'files': {}}, 'Drafts are for deck projects.'),
+                    (self.deck_id, {'files': {'../x': 'x'}}, 'not an editable'),
+                    (self.deck_id, {'files': {'foliodeck.sty': 'x'}}, 'not an editable'),
+                    (self.deck_id, {'files': {'/etc/passwd': 'x'}}, 'not an editable'),
+                    (self.deck_id, {'files': ['main.tex']}, 'Invalid draft.'),
+                    (self.deck_id, {'grid': True}, 'files'),
+                    (self.deck_id, {'files': {'main.tex': 3}}, 'too large or invalid'),
+                    (self.deck_id, {'files': {'main.tex': 'x' * 1_000_001}}, 'too large or invalid')]:
+                with self.assertRaises(urllib.error.HTTPError) as refused:
+                    post(project, body)
+                self.assertEqual(refused.exception.code, 400, body)
+                self.assertIn(message, json.load(refused.exception)['error'])
+                refused.exception.close()
+            self.assertEqual((self.builds(self.deck), len(self.fake.calls)), (builds, calls))
+            self.assertEqual(self.builds(self.paper), [])
             with self.assertRaises(urllib.error.HTTPError) as width:
                 urllib.request.urlopen(f"{base}{self.deck_id}/build/{built['build']['id']}/page/1.png?w=99", timeout=10)
             self.assertEqual(width.exception.code, 400)
