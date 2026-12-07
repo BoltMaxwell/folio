@@ -107,7 +107,9 @@ packaged Folio, since they tend to carry an institution's logo.
 widescreen PowerPoint template: `purdueme.sty` documents its title slide,
 content slide, subhead and `\closing{...}` end slide. `starter/decks/lilly-purdue`
 does the same for the Lilly Purdue 360 general slide deck template
-(`lillypurdue.sty`), which shares the Purdue layout with its own logo and title slide. After adding a template,
+(`lillypurdue.sty`), which shares the Purdue layout with its own logo and title slide.
+`starter/decks/lpii` is the same layout with the Lilly Purdue Innovation
+Institute logo (`lpii.sty`), taken from a labmate's deck that uses it. After adding a template,
 run `.venv/bin/python scripts/prime_tex_cache.py` once so its fonts and
 packages are cached.
 
