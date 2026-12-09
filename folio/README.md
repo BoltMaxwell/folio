@@ -126,7 +126,7 @@ pasted image. Each icon is a node, so arrows attach to it by name:
 ```
 
 - **Icons:** `flask pages robot person gear funnel bell graph network database
-  plot magnifier chip bulb field server check cross`.
+  plot magnifier chip bulb field server clock terminal checkbox check cross`.
 - **Parts:** `flow`, `thin flow`, `dashed flow` (arrows), `block`, `callout`,
   `badge`, `lbl`, `note`, `brace`, `\figpanel{(a)(b)}` (grey panel behind
   nodes), `\codewindow{name}{x,y}{lines}`.
@@ -137,11 +137,37 @@ pasted image. Each icon is a node, so arrows attach to it by name:
 
 `starter/figure-gallery.tex` holds five example frames showing all of it;
 paste them into any deck to see the kit in that deck's look. The copies of
-`foliofig.sty` are kept identical by `test_figure_kit.py`; edit
-`starter/deck/foliofig.sty` and copy it to the templates. A new icon is one
+`foliofig.sty` and `foliocat.sty` are kept identical by `test_figure_kit.py`;
+edit the ones in `starter/deck/` and copy them to the templates. A new icon is one
 `fig/<name>/.pic` entry, drawn within about 1 cm by 1.2 cm around the origin,
 plus its name in the gallery and in the test's list. Existing decks keep the
 copy they were created with.
+
+**Category-theory parts** are in `foliocat.sty`, which a new deck carries but
+leaves commented out in its preamble (`% \usepackage{foliocat}`); it builds on
+`foliofig` and loads `tikz-cd`. `starter/category-gallery.tex` shows each part.
+
+- **Wiring diagrams:** `\wbox{f}{0,0}{$f$}{2}{1}` is a box named `f` with ports
+  `f-in1`, `f-in2`, `f-out1`; `\wouter{F}{(f)(g)}{1}{1}` the outer box, with
+  ports `F-in1`, `F-out1`; `\draw[wire] (f-out1) to[thru] (g-in1);` a wire;
+  `\wloop{g-out1}{f-in1}{0.75}` feedback; `dot` copies a wire; `directed` adds
+  an arrow.
+- **String diagrams:** `state`, `effect`, `dot`, `discard` and `wbox`. They read
+  left to right; `flow up` on the `tikzpicture` turns ports and triangles to
+  read bottom to top, as in categorical probability.
+- **Polynomials:** `\corolla{p}{0,0}{3}` (root `p`, leaves `p-1`..`p-3`), with
+  `fwd` and `bwd` arrows for a lens. **Polyboxes**, as in Niu and Spivak and in
+  Reimer and Bilionis: `\polybox{p}{0,0}{directions}{positions}`,
+  `\polyside{p}{$p[-]$}{$p(1)$}`, `\polymap{p}{q}{$f_1$}{$f^\sharp$}`,
+  `\polyloop{p}{$\sigma$}` for a section, `cell` for coordination-state cells,
+  `wavy` for a harness-class arrow, `cell width=30mm` for wide contents.
+- **Harness figures:** `\socket{name}{x,y}{icon}{Label}`,
+  `\interface{a}{b}{out}{in}` (the paired arrows of $T + B\,y^{O}$),
+  `outlined` / `outlined=figgreen` blocks, `tensor`, `\capsule{name}{Title}{(a)(b)}`.
+- **Nets and operator diagrams:** `species`, `transition`, `junction`,
+  `uwd box`, `var`, `op`; `\figzoom{small}{big}` for a close-up.
+- A `tikzcd` inside a frame needs `ampersand replacement=\&` (write `\&`
+  between cells) or a `[fragile]` frame.
 
 Decks also compile from cached TeX resources. Setup primes everything the
 starter deck uses (`.venv/bin/python scripts/prime_tex_cache.py` repeats it). A

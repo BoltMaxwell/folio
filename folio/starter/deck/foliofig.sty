@@ -5,7 +5,7 @@
 %
 % Every icon is a node, so arrows attach to it and `caption=` labels it.
 % Icons: flask pages robot person gear funnel bell graph network database
-%        plot magnifier chip bulb field server check cross
+%        plot magnifier chip bulb field server clock terminal checkbox check cross
 % Parts: flow, thin flow, dashed flow, block, badge, lbl, note, callout,
 %        brace, \figpanel, \codewindow.
 % Sizes: `icon scale=0.6` before `icon=` for one icon; `thumbnail=0.4` on the
@@ -137,6 +137,17 @@
       \draw[ico, fill=white, rounded corners=1.5pt] (-.4,\y-.12) rectangle (.4,\y+.12);
       \fill[figfill] (-.27,\y) circle (.05); \draw[ico, line width=.6\figlw] (-.27,\y) circle (.05);
       \draw[ico, line width=.8\figlw] (-.02,\y)--(.28,\y);}},
+  fig/clock/.pic={
+    \draw[ico, fill=white] (0,0) circle (.4);
+    \draw[ico] (0,.24)--(0,0)--(.17,-.1);
+    \foreach \a in {0,90,180,270}{ \draw[ico, line width=.7\figlw] (\a:.31)--(\a:.36);}},
+  fig/terminal/.pic={
+    \draw[ico, fill=white, rounded corners=1.5pt] (-.44,-.2) rectangle (.44,.42);
+    \draw[ico] (0,-.2)--(0,-.38) (-.22,-.38)--(.22,-.38);
+    \draw[ico, line width=.8\figlw] (-.28,.22)--(-.14,.11)--(-.28,0) (-.04,0)--(.14,0);},
+  fig/checkbox/.pic={
+    \draw[ico, fill=white, rounded corners=1.5pt] (-.34,-.34) rectangle (.34,.34);
+    \draw[ico, line width=1.6\figlw] (-.17,0)--(-.04,-.14)--(.19,.16);},
   fig/check/.pic={
     \fill (0,0) circle (.3);
     \draw[white, line width=2.2\figlw, line cap=round, line join=round] (-.14,0)--(-.03,-.12)--(.15,.12);},

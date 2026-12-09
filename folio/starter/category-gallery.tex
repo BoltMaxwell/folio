@@ -1,0 +1,194 @@
+% The foliocat gallery: wiring diagrams, string diagrams, polynomials,
+% polyboxes, a harness and nets. Frames only. Paste them into a deck that
+% loads foliocat to see them in that deck's look. A tikzcd inside a frame
+% needs `ampersand replacement=\&` (or a [fragile] frame).
+\begin{frame}{Wiring diagrams}
+  \centering\vspace{5mm}
+  \begin{tikzpicture}
+    \wbox{f}{0,0}{$f$}{2}{1}
+    \wbox{g}{2.6,0}{$g$}{1}{2}
+    \wouter{F}{([xshift=-9mm]f.west)([xshift=9mm]g.east)([yshift=8mm]f.north)([yshift=-3mm]f.south)}{1}{1}
+    \draw[wire] (F-in1) -- ++(.3,0) to[thru] (f-in2); \node[wire label, anchor=south east] at ([xshift=-2pt]F-in1) {$a$};
+    \draw[wire] (f-out1) -- node[wire label] {$c$} (g-in1);
+    \draw[wire] (g-out2) to[thru] ([xshift=-3mm]F-out1) -- (F-out1); \node[wire label, anchor=south west] at ([xshift=2pt]F-out1) {$d$};
+    \wloop{g-out1}{f-in1}{.75}
+    \draw[wire] (F-in1) -- ++(-.6,0) (F-out1) -- ++(.6,0);
+    \node[note] at (1.3,-1.6) {\texttt{\textbackslash wbox}, \texttt{\textbackslash wouter}, \texttt{wire}, \texttt{thru}, \texttt{\textbackslash wloop}};
+
+    \begin{scope}[shift={(6.7,0)}]
+      \wbox{h}{2,.75}{$h$}{1}{1}
+      \wbox{k}{2,-.75}{$k$}{1}{1}
+      \wbox{m}{4.3,0}{$m$}{2}{1}
+      \node[dot] (c) at (.6,0) {};
+      \draw[wire, directed] (-.9,0) -- node[wire label, pos=.2] {$x$} (c);
+      \draw[wire] (c) to[thru] (h-in1);
+      \draw[wire] (c) to[thru] (k-in1);
+      \draw[wire, directed] (h-out1) to[thru] (m-in1);
+      \draw[wire, directed] (k-out1) to[thru] (m-in2);
+      \draw[wire, directed] (m-out1) -- node[wire label, pos=.85] {$y$} ++(1.1,0);
+      \node[note] at (2.3,-1.75) {\texttt{dot} copies a wire; \texttt{directed} adds the arrow};
+    \end{scope}
+  \end{tikzpicture}
+\end{frame}
+
+\begin{frame}{String diagrams for probability}
+  \centering\vspace{3mm}
+  \begin{tikzpicture}[flow up]
+    \node[state] (p) at (0,0) {$p$};
+    \node[dot] (c) at (0,.9) {};
+    \wbox{f}{.8,1.9}{$f$}{1}{1}
+    \draw[wire] (p.north) -- (c);
+    \draw[wire] (c) to[out=160, in=270] (-.8,1.9) -- node[wire label, pos=.6] {$\theta$} (-.8,3.2);
+    \draw[wire] (c) to[out=20, in=270] (f-in1);
+    \draw[wire] (f-out1) -- node[wire label, swap] {$y$} (.8,3.2);
+    \node[lbl] at (0,-.75) {$p(\theta)\,f(y \mid \theta)$};
+
+    \node at (2.6,1.5) {\Large$=$};
+
+    \begin{scope}[shift={(4.6,0)}]
+      \node[state] (q) at (.8,0) {$q$};
+      \node[dot] (c2) at (.8,.9) {};
+      \wbox{fd}{0,1.9}{$f^{\dagger}$}{1}{1}
+      \draw[wire] (q.north) -- (c2);
+      \draw[wire] (c2) to[out=20, in=270] (1.6,1.9) -- node[wire label, swap, pos=.6] {$y$} (1.6,3.2);
+      \draw[wire] (c2) to[out=160, in=270] (fd-in1);
+      \draw[wire] (fd-out1) -- node[wire label] {$\theta$} (0,3.2);
+      \node[lbl] at (.8,-.75) {$q(y)\,f^{\dagger}(\theta \mid y)$};
+    \end{scope}
+
+    \begin{scope}[shift={(9.3,.4)}]
+      \node[state] (s) at (0,0) {$p$};
+      \wbox{k}{0,1.2}{$f$}{1}{2}
+      \node[discard] (d) at (.45,2.3) {};
+      \draw[wire] (s.north) -- (k-in1);
+      \draw[wire] (k-out2) to[thru] (d.south);
+      \draw[wire] (k-out1) to[thru] (-.45,2.3) -- (-.45,2.8);
+      \node[note] at (2.4,2.3) {\texttt{discard}};
+      \node[note] at (2.4,1.2) {\texttt{wbox}};
+      \node[note] at (2.4,0) {\texttt{state}};
+      \node[note] at (2.4,-.75) {\texttt{flow up} on the picture};
+    \end{scope}
+  \end{tikzpicture}
+\end{frame}
+
+\begin{frame}{Polynomials and lenses}
+  \centering
+  \begin{tikzpicture}
+    \corolla{a}{0,0}{2} \corolla{b}{1.1,0}{3} \corolla{c}{2.2,0}{0} \corolla{d}{3.1,0}{1}
+    \node[lbl] at (1.55,-.55) {$p = y^{2} + y^{3} + 1 + y$};
+    \node[note] at (1.55,-1) {\texttt{\textbackslash corolla}: roots are positions, leaves are directions};
+
+    \begin{scope}[shift={(6.3,-.2)}]
+      \corolla{p}{0,0}{3} \corolla{q}{3,0}{2}
+      \draw[fwd] (p) to[bend right=22] node[wire label, swap] {on positions} (q);
+      \draw[bwd] (q-1) to[bend right=28] node[wire label, swap] {on directions} (p-2);
+      \node[lbl] at (0,-.85) {$p$}; \node[lbl] at (3,-.85) {$q$};
+      \node[note] at (1.5,-1.3) {a lens $p \to q$: \texttt{fwd} and \texttt{bwd}};
+    \end{scope}
+
+    \begin{scope}[shift={(0,-3.1)}]
+      \socket{ag}{1.35,0}{robot}{Agent}
+      \node[outlined, minimum width=20mm, minimum height=13mm] (lens) at (6,0) {Lens\\$\omega$};
+      \node[outlined=figgreen, minimum width=20mm, minimum height=13mm] (sk) at (10.3,0) {Skills};
+      \interface{ag}{lens}{$T + B$}{$O$}
+      \interface{lens}{sk}{$T + B + \textstyle\sum_\ell C_\ell$}{$O + \textstyle\sum_\ell R_\ell$}
+      \node[tensor] at (12.3,0) {};
+      \node[note] at (6,-1.15) {\texttt{\textbackslash socket}, \texttt{\textbackslash interface} for $T + B\,y^{O}$, \texttt{outlined}, \texttt{tensor}};
+    \end{scope}
+  \end{tikzpicture}
+\end{frame}
+
+\begin{frame}{Polyboxes}
+  \centering
+  \begin{tikzpicture}
+    \polybox{p}{0,0}{$f^{\sharp}_{o}(i)$}{$o$}
+    \polybox{q}{3.6,0}{$i$}{$f_{1}(o)$}
+    \polyside{p}{$p[-]$}{$p(\mathbf{1})$} \polyside[right]{q}{$q[-]$}{$q(\mathbf{1})$}
+    \polymap{p}{q}{$f_{1}$}{$f^{\sharp}$}
+    \node[lbl] at (0,-.95) {$p$}; \node[lbl] at (3.6,-.95) {$q$};
+    \node[note] at (1.8,-1.5) {a lens $f : p \to q$: \texttt{\textbackslash polybox}, \texttt{\textbackslash polyside}, \texttt{\textbackslash polymap}};
+
+    \begin{scope}[shift={(8.3,0)}]
+      \polybox{s}{0,0}{$\sigma(o)$}{$o$}
+      \polyside{s}{$p[-]$}{$p(\mathbf{1})$}
+      \polyloop{s}{$\sigma$}
+      \node[lbl] at (0,-.95) {$p$};
+      \node[note] at (.3,-1.5) {a section: \texttt{\textbackslash polyloop}};
+    \end{scope}
+
+    \begin{scope}[shift={(11.6,0)}]
+      \node[lbl] (a) at (0,0) {$p$}; \node[lbl] (b) at (1.9,0) {$q$};
+      \draw[wavy] (a) -- node[wire label] {$[\chi]$} (b);
+      \node[note] at (.95,-1.5) {\texttt{wavy}};
+    \end{scope}
+
+    \begin{scope}[shift={(1.2,-3.2)}]
+      \polybox[cell width=30mm]{sys}{0,0}{$(h \cdot (b,x),\ M(h,b,x))$}{$(h, b)$}
+      \polybox{out}{5.4,0}{$x$}{$b$}
+      \polyside{sys}{$S$}{$S$} \polyside[right]{out}{$T$}{$T$}
+      \polymap{sys}{out}{readout $r$}{update $u$}
+      \node[lbl] at (0,-.9) {$S\,y^{S}$}; \node[lbl] at (5.4,-.9) {$p_{\mathrm{chat}}$};
+      \node[cell] (k1) at (9.3,1.1) {$k'$}; \node[cell] (k0) at (9.3,-1.1) {$k$};
+      \polybox{so}{9.3,0}{$i$}{$o$}
+      \draw[wire] (k1) -- (so) (k0) -- (so);
+      \node[font=\scriptsize, anchor=east] at (k1.west) {$K$}; \node[font=\scriptsize, anchor=east] at (k0.west) {$K$};
+      \node[note] at (2.7,-1.4) {a dynamical system $S\,y^{S} \to p$, with \texttt{cell width}};
+      \node[note] at (11.2,0) {coordination\\state: extra\\\texttt{cell}s}; \iffalse{}\fi
+    \end{scope}
+  \end{tikzpicture}
+\end{frame}
+
+\begin{frame}{A harness, from those parts}
+  \centering
+  \begin{tikzpicture}[socket/.append style={minimum height=9mm}]
+    \socket{agent}{0,2.3}{robot}{Agent}
+    \socket{bash}{0,1.15}{terminal}{Bash}
+    \socket{clock}{0,0}{clock}{Clock}
+    \node[outlined, minimum width=22mm, minimum height=32mm] (cc) at (7.2,1.15) {Capsule\\coordination};
+    \interface{agent}{cc}{$T + B$}{$O$}
+    \interface{bash}{cc}{$D + O$}{$B + \{\mathsf{stop}\}$}
+    \interface{clock}{cc}{$\mathbb{R}_{+}$}{$\{\mathsf{advance}\}$}
+    \capsule{cap}{Capsule}{(agent)(clock)(cc)}
+    \socket{grader}{0,-1.5}{checkbox}{Grader}
+    \node[outlined, minimum width=22mm, minimum height=46mm] (hc) at (11,.45) {Harness\\coordination};
+    \draw[iface] (cc.east) -- node[wire label, above] {$D$} (cc.east -| hc.west);
+    \interface{grader}{hc}{$G$}{$D$}
+    \draw[iface] (hc.east) -- node[wire label, above] {$G$} ++(1,0);
+  \end{tikzpicture}
+\end{frame}
+
+\begin{frame}{Nets, operators and squares}
+  \centering\vspace{1mm}
+  \begin{tikzpicture}
+    \node[species] (S) at (0,-.7) {$S$}; \node[transition] (inf) at (1.3,-.7) {$\beta$};
+    \node[species] (I) at (2.6,-.7) {$I$}; \node[transition] (rec) at (3.9,-.7) {$\gamma$};
+    \node[species] (R) at (5.2,-.7) {$R$};
+    \draw[thin flow] (S) -- (inf);
+    \draw[thin flow] (inf) to[bend left=24] (I); \draw[thin flow] (inf) to[bend right=24] (I);
+    \draw[thin flow] (I) to[out=115, in=65, looseness=1.6] (inf);
+    \draw[thin flow] (I) -- (rec); \draw[thin flow] (rec) -- (R);
+    \node[note] at (2.6,-2.35) {\texttt{species}, \texttt{transition}};
+
+    \begin{scope}[shift={(6.9,0)}]
+      \node[var] (C) at (0,0) {$C : \Omega^{0}$}; \node[var] (phi) at (3.2,0) {$\phi : \Omega^{1}$};
+      \node[var] (Cd) at (0,-1.4) {$\dot C : \Omega^{0}$}; \node[op] (o) at (3.2,-1.4) {$\star d \star$};
+      \draw[thin flow] (C) -- node[wire label] {$k\,d$} (phi);
+      \draw[thin flow] (phi) -- (o); \draw[thin flow] (o) -- (Cd);
+      \draw[thin flow] (C) -- node[wire label, swap] {$\partial_t$} (Cd);
+      \node[note] at (1.6,-2.35) {\texttt{var}, \texttt{op}};
+    \end{scope}
+
+    \begin{scope}[shift={(11.9,-.7)}]
+      \node[uwd box] (r) at (0,.7) {$R$}; \node[uwd box] (s) at (1.9,.7) {$S$};
+      \node[junction] (j) at (.95,-.3) {}; \node[junction] (j2) at (-.8,-.3) {};
+      \draw[wire] (r) -- (j) -- (s); \draw[wire] (r) -- (j2); \draw[wire] (j) -- ++(0,-.7);
+      \node[note] at (.6,-1.65) {\texttt{uwd box}, \texttt{junction}};
+    \end{scope}
+  \end{tikzpicture}
+
+  \vspace{2mm}
+  \begin{tikzcd}[column sep=large, ampersand replacement=\&]
+    \text{Model} \arrow[r, "\text{compile}"] \arrow[d, "\text{simulate}"'] \& \text{Program} \arrow[d, "\text{run}"] \\
+    \text{Data} \arrow[r, "\text{fit}"'] \& \text{Posterior}
+  \end{tikzcd}
+\end{frame}

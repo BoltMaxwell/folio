@@ -1,0 +1,184 @@
+% foliocat: category-theory parts for slide figures, on top of foliofig.
+%
+% Wiring diagrams   \wbox{f}{0,0}{$f$}{2}{1} makes a box named f with ports
+%                   f-in1, f-in2, f-out1; \wouter{F}{(f)(g)}{1}{1} draws the
+%                   outer box around named boxes, with ports F-in1, F-out1;
+%                   \draw[wire] (f-out1) to[thru] (g-in1);  \wloop{a}{b}{1.1}
+%                   feeds a back to b around the top (negative: the bottom).
+% String diagrams   styles state, effect, dot (copy), discard, wbox. Put
+%                   `flow up` on the tikzpicture to read bottom to top; the
+%                   default reads left to right. `directed` adds a mid arrow.
+% Polynomials       \corolla{p}{0,0}{3}: a root dot p with leaves p-1..p-3.
+%                   Styles fwd and bwd for the two halves of a lens.
+% Polyboxes         \polybox{p}{0,0}{$i$}{$o$}: directions cell over positions
+%                   cell, named p, p-top, p-bot. \polyside{p}{$p[-]$}{$p(1)$}
+%                   labels the cells; \polymap{p}{q}{$f_1$}{$f^\sharp$} draws a
+%                   lens (forward below, backward above); \polyloop{p}{$\sigma$}
+%                   a section. `cell width=20mm` for wide contents; `cell` for
+%                   a single extra cell; `wavy` for a harness-class arrow.
+% Interfaces        \interface{a}{b}{out}{in}: the paired arrows of a
+%                   polynomial interface between nodes a and b.
+%                   \socket{name}{x,y}{icon}{label}, outlined=<colour>,
+%                   tensor, \capsule{name}{Title}{(a)(b)}.
+% Nets and so on    species, transition, junction, uwd box, var, op,
+%                   \figzoom{small}{big}.  tikz-cd is loaded for commutative
+%                   diagrams.
+\ProvidesPackage{foliocat}[2026/12/09 Folio category-theory figure parts]
+\RequirePackage{foliofig}
+\RequirePackage{tikz-cd}
+\usetikzlibrary{shapes.geometric,decorations.markings,decorations.pathmorphing}
+
+\definecolor{figpink}{HTML}{C2185B}
+\definecolor{figgreen}{HTML}{2E7D32}
+\definecolor{figblue}{HTML}{4C72B0}
+
+% The reading direction: ports and triangles follow it.
+\newcommand\cat@rot{0}
+\newcommand\cat@inA{north west}\newcommand\cat@inB{south west}
+\newcommand\cat@outA{north east}\newcommand\cat@outB{south east}
+
+\tikzset{
+  flow right/.code={\def\cat@rot{0}\def\cat@inA{north west}\def\cat@inB{south west}%
+    \def\cat@outA{north east}\def\cat@outB{south east}},
+  flow up/.code={\def\cat@rot{90}\def\cat@inA{south west}\def\cat@inB{south east}%
+    \def\cat@outA{north west}\def\cat@outB{north east}},
+  % --- wires -----------------------------------------------------------
+  wire/.style={draw=black, line width=\figlw, line cap=round, rounded corners=4pt},
+  thru/.style={out=\cat@rot, in=\cat@rot+180},
+  directed/.style={postaction={decorate}, decoration={markings,
+    mark=at position .56 with {\arrow{Triangle[length=0pt 4.5, width=0pt 4.5]}}}},
+  wire label/.style={font=\scriptsize, inner sep=2pt, text=black, auto},
+  % --- boxes -----------------------------------------------------------
+  wbox/.style={draw=black, line width=\figlw, fill=white, rounded corners=1.5pt,
+    font=\footnotesize, align=center, inner sep=4pt, minimum width=10mm, minimum height=9mm},
+  outer box/.style={draw=black, line width=1.6\figlw, rounded corners=4pt, inner sep=9pt},
+  dot/.style={circle, fill=black, inner sep=0pt, outer sep=0pt, minimum size=1.8mm},
+  junction/.style={dot},
+  state/.style={draw=black, line width=\figlw, fill=figfill, isosceles triangle,
+    isosceles triangle apex angle=75, shape border rotate=\cat@rot+180, rounded corners=.6pt,
+    inner sep=1.2pt, font=\footnotesize, minimum width=8mm},
+  effect/.style={state, shape border rotate=\cat@rot},
+  discard/.style={inner sep=0pt, outer sep=0pt, minimum size=3.6mm,
+    path picture={\begin{scope}[shift={(path picture bounding box.center)}, rotate=\cat@rot]
+      \draw[line width=\figlw, line cap=round] (-.15,-.16)--(-.15,.16) (-.06,-.1)--(-.06,.1) (.03,-.045)--(.03,.045);
+    \end{scope}}},
+  % --- polynomials and lenses ------------------------------------------
+  fwd/.style={{Bar[width=0pt 5]}-{Triangle[length=0pt 5, width=0pt 5]}, draw=figblue,
+    line width=.9\figlw, shorten >=2pt, shorten <=2pt},
+  bwd/.style={fwd, draw=figpink, dash pattern=on 2.4pt off 1.8pt},
+  cell width/.code={\def\cat@cw{#1}},
+  cell/.style={draw=black, line width=.8\figlw, fill=white, rounded corners=2pt, inner sep=1pt,
+    minimum width=\cat@cw, minimum height=6mm, font=\scriptsize},
+  wavy/.style={iface, decorate, decoration={snake, amplitude=.9pt, segment length=4.5pt,
+    pre length=2pt, post length=4pt}},
+  % --- interfaces, in the style of the harness figures --------------------
+  iface/.style={-{Triangle[length=0pt 5, width=0pt 5]}, draw=black, line width=.8\figlw},
+  socket/.style={draw=black, dash pattern=on 2.6pt off 2pt, line width=.8\figlw,
+    rounded corners=4pt, fill=white, inner sep=4pt, minimum width=27mm, minimum height=11mm},
+  outlined/.style={draw=#1, text=#1, fill=white, rounded corners=3pt, line width=1.3\figlw,
+    align=center, font=\footnotesize, inner sep=5pt},
+  outlined/.default=figpink,
+  tensor/.style={circle, draw=black, line width=.8\figlw, inner sep=0pt, minimum size=3.6mm,
+    path picture={\draw[line width=.8\figlw]
+      (path picture bounding box.north west) -- (path picture bounding box.south east)
+      (path picture bounding box.north east) -- (path picture bounding box.south west);}},
+  % --- nets and operator diagrams ---------------------------------------
+  species/.style={circle, draw=black, line width=\figlw, fill=figfill, inner sep=1pt,
+    minimum size=7mm, font=\footnotesize},
+  transition/.style={rectangle, draw=black, line width=\figlw, fill=white, inner sep=1pt,
+    minimum size=5.5mm, font=\footnotesize},
+  uwd box/.style={ellipse, draw=black, line width=\figlw, fill=white, inner sep=2pt,
+    minimum width=11mm, minimum height=7mm, font=\footnotesize},
+  var/.style={draw=black, line width=.8\figlw, rounded corners=2.2mm, fill=white, inner sep=3.5pt,
+    font=\footnotesize, minimum height=5.5mm},
+  op/.style={circle, draw=black, line width=.8\figlw, fill=figfill, inner sep=.5pt,
+    minimum size=7.5mm, font=\scriptsize},
+}
+
+\newcommand\cat@cw{14mm}
+
+% \polybox[options]{name}{x,y}{directions}{positions}
+\newcommand{\polybox}[5][]{%
+  \begin{scope}[#1]
+    \node[cell, minimum height=12mm] (#2) at (#3) {};
+    \node[inner sep=1pt, minimum width=\cat@cw, minimum height=6mm, font=\scriptsize, anchor=south]
+      (#2-top) at (#2.center) {#4};
+    \node[inner sep=1pt, minimum width=\cat@cw, minimum height=6mm, font=\scriptsize, anchor=north]
+      (#2-bot) at (#2.center) {#5};
+    \draw[line width=.8\figlw] (#2.west) -- (#2.east);
+  \end{scope}}
+
+% \polyside[left|right]{name}{label of directions}{label of positions}
+\newcommand{\polyside}[4][left]{%
+  \def\cat@side{#1}\def\cat@left{left}%
+  \ifx\cat@side\cat@left
+    \node[font=\scriptsize, inner sep=2.5pt, anchor=east] at (#2-top.west) {#3};
+    \node[font=\scriptsize, inner sep=2.5pt, anchor=east] at (#2-bot.west) {#4};
+  \else
+    \node[font=\scriptsize, inner sep=2.5pt, anchor=west] at (#2-top.east) {#3};
+    \node[font=\scriptsize, inner sep=2.5pt, anchor=west] at (#2-bot.east) {#4};
+  \fi}
+
+% \polymap[options]{a}{b}{forward label}{backward label}: a lens from polybox a to polybox b.
+\newcommand{\polymap}[5][]{%
+  \draw[iface, #1] (#2-bot.east) -- node[wire label, below] {#4} (#2-bot.east -| #3-bot.west);
+  \draw[iface, #1] (#3-top.west) -- node[wire label, above] {#5} (#3-top.west -| #2-top.east);}
+
+% \polyloop[options]{name}{label}: a section, from the positions cell back up to the directions cell.
+\newcommand{\polyloop}[3][]{%
+  \draw[iface, #1] (#2-bot.east) .. controls +(.75,0) and +(.75,0) .. node[wire label, right] {#3} (#2-top.east);}
+
+\newcommand{\cat@ports}[5]{% name, in|out, count, corner, corner
+  \ifnum#3>0 \foreach \cat@i in {1,...,#3}{
+    \pgfmathsetmacro\cat@t{\cat@i/(#3+1)}
+    \coordinate (#1-#2\cat@i) at ($(#1.#4)!\cat@t!(#1.#5)$);}\fi}
+
+% \wbox[options]{name}{x,y}{label}{inputs}{outputs}
+\newcommand{\wbox}[6][]{%
+  \node[wbox, #1] (#2) at (#3) {#4};
+  \cat@ports{#2}{in}{#5}{\cat@inA}{\cat@inB}\cat@ports{#2}{out}{#6}{\cat@outA}{\cat@outB}}
+
+% \wouter[options]{name}{(a)(b)...}{inputs}{outputs}
+\newcommand{\wouter}[5][]{%
+  \node[outer box, fit={#3}, #1] (#2) {};
+  \cat@ports{#2}{in}{#4}{\cat@inA}{\cat@inB}\cat@ports{#2}{out}{#5}{\cat@outA}{\cat@outB}}
+
+% \wloop[options]{from}{to}{height}: a feedback wire around the top (or bottom).
+\newcommand{\wloop}[4][]{%
+  \draw[wire, #1] (#2) -- ++(.3,0) -- ++(0,#4) -| ([xshift=-3mm]#3) -- (#3);}
+
+% \corolla[options]{name}{x,y}{leaves}
+\newcommand{\corolla}[4][]{%
+  \begin{scope}[shift={(#3)}, #1]
+    \ifnum#4>0 \foreach \cat@i in {1,...,#4}{
+      \pgfmathsetmacro\cat@a{90+((#4+1)/2-\cat@i)*min(36,110/#4)}
+      \draw[draw=black, line width=.8\figlw, line cap=round,
+        -{Triangle[length=0pt 4, width=0pt 4]}] (0,0) -- (\cat@a:.62) coordinate (#2-\cat@i);}\fi
+    \node[dot] (#2) at (0,0) {};
+  \end{scope}}
+
+% \interface[options]{a}{b}{label out}{label in}: a to b above, b to a below.
+\newcommand{\interface}[5][]{%
+  \path ([yshift=1.5mm]#2.east) coordinate (cat@u) ([yshift=-1.5mm]#2.east) coordinate (cat@d);
+  \draw[iface, #1] (cat@u) -- node[wire label, above] {#4} (cat@u -| #3.west);
+  \draw[iface, #1] (cat@d -| #3.west) -- node[wire label, below] {#5} (cat@d);}
+
+% \socket[options]{name}{x,y}{icon}{label}
+\newcommand{\socket}[5][]{%
+  \node[socket, #1] (#2) at (#3) {};
+  \node[icon scale=.55, icon=#4] at ([xshift=6mm]#2.west) {};
+  \node[lbl, anchor=west] at ([xshift=11.5mm]#2.west) {#5};}
+
+% \capsule[options]{name}{Title}{(a)(b)...}: a titled panel behind the named nodes.
+\newcommand{\capsule}[4][]{%
+  \begin{scope}[on background layer]
+    \node[fit={#4}, inner sep=7pt] (cat@fit) {};
+    \node[panel, draw=black!45, line width=.6\figlw, inner sep=0pt,
+      fit={(cat@fit)([yshift=4.5mm]cat@fit.north)}, #1] (#2) {};
+    \node[lbl, anchor=north west] at ([xshift=2pt, yshift=-1pt]#2.north west) {#3};
+  \end{scope}}
+
+% \figzoom[options]{small}{big}: the two lines that say "big is a close-up of small".
+\newcommand{\figzoom}[3][]{%
+  \draw[draw=figmute, line width=.6\figlw, dash pattern=on 2pt off 1.6pt, #1]
+    (#2.north east) -- (#3.north west) (#2.south east) -- (#3.south west);}

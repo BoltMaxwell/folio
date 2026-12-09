@@ -60,4 +60,16 @@ with tempfile.TemporaryDirectory() as temporary:
         (copy / 'main.tex').write_text(main.replace(r'\end{document}', warmup + '\n' + r'\end{document}'))
         (copy / 'folio-grid.on').write_text('')
         subprocess.run([executable('tectonic'), '--untrusted', '--synctex', 'main.tex'], cwd=copy, check=True)
+    # The figure kits: both galleries in every look, so their TikZ libraries, tikz-cd and
+    # fonts are cached even though a new deck leaves foliocat commented out.
+    starters = Path(__file__).resolve().parents[1] / 'starter'
+    looks = [starters / 'deck'] + [t for t in sorted(templates.iterdir()) if (t / 'main.tex').is_file()]
+    galleries = (starters / 'figure-gallery.tex').read_text() + (starters / 'category-gallery.tex').read_text()
+    for look in looks:
+        copy = root / ('gallery-' + look.name)
+        shutil.copytree(look, copy)
+        preamble = (copy / 'main.tex').read_text().split(r'\begin{document}')[0]
+        (copy / 'main.tex').write_text(preamble.replace(r'% \usepackage{foliocat}', r'\usepackage{foliocat}')
+                                       + '\\begin{document}\n' + galleries + '\n\\end{document}\n')
+        subprocess.run([executable('tectonic'), '--untrusted', '--synctex', 'main.tex'], cwd=copy, check=True)
 print('Starter TeX resources cached. App compilation uses --only-cached.')

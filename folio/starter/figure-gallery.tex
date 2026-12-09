@@ -5,9 +5,9 @@
   \centering
   \begin{tikzpicture}
     \foreach \n [count=\i from 0] in {flask,pages,robot,person,gear,funnel,bell,graph,network,
-        database,plot,magnifier,chip,bulb,field,server,check,cross}{
-      \pgfmathsetmacro\x{mod(\i,6)*2.35}
-      \pgfmathsetmacro\y{-int(\i/6)*1.7}
+        database,plot,magnifier,chip,bulb,field,server,clock,terminal,checkbox,check,cross}{
+      \pgfmathsetmacro\x{mod(\i,7)*2.0}
+      \pgfmathsetmacro\y{-int(\i/7)*1.7}
       \node[icon=\n, caption={\texttt{\n}}] at (\x,\y) {};}
   \end{tikzpicture}
 \end{frame}

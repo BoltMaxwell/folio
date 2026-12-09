@@ -24,9 +24,11 @@ draft endpoint and `scripts/deck_draft.py`, `\place` and the draft-only grid in
 `starter/deck/foliodeck.sty`, and the starter deck compiling from the cache. The
 paper screen and paper builds stay exactly as they are.
 
-Figure kit: `starter/deck/foliofig.sty` (TikZ icons and diagram parts), copied
-identically into each deck template, with `starter/figure-gallery.tex` as its
-reference deck and `test_figure_kit.py` holding the icon list. See README.
+Figure kits: `starter/deck/foliofig.sty` (TikZ icons and diagram parts) and
+`starter/deck/foliocat.sty` (wiring and string diagrams, polyboxes, harness
+parts), copied identically into each deck template, with
+`starter/figure-gallery.tex` and `starter/category-gallery.tex` as reference
+decks and `test_figure_kit.py` holding the icon and macro lists. See README.
 
 ## AI runs
 
