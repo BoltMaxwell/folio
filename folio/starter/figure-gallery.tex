@@ -1,0 +1,90 @@
+% The foliofig gallery: every icon and part, and figures built from them.
+% Frames only. Paste them into a deck that loads foliofig (and foliodeck, for
+% \place) to see the kit in that deck's look.
+\begin{frame}{The icon set}
+  \centering\vspace{2mm}
+  \begin{tikzpicture}
+    \foreach \n [count=\i from 0] in {flask,pages,robot,person,gear,funnel,bell,graph,network,
+        database,plot,magnifier,chip,bulb,field,server,check,cross}{
+      \pgfmathsetmacro\x{mod(\i,6)*2.35}
+      \pgfmathsetmacro\y{-int(\i/6)*1.95}
+      \node[icon=\n, caption={\texttt{\n}}] at (\x,\y) {};}
+  \end{tikzpicture}
+\end{frame}
+
+\begin{frame}{The parts}
+  \centering\vspace{4mm}
+  \begin{tikzpicture}
+    \draw[flow] (0,0) -- (1.6,0);        \node[note] at (.8,-.4) {\texttt{flow}};
+    \draw[thin flow] (0,-1.1) -- (1.6,-1.1);   \node[note] at (.8,-1.5) {\texttt{thin flow}};
+    \draw[dashed flow] (0,-2.2) -- (1.6,-2.2); \node[note] at (.8,-2.6) {\texttt{dashed flow}};
+    \node[block] (b) at (3.6,0) {Central};  \node[note] at (3.6,-.65) {\texttt{block}};
+    \node[callout] at (3.6,-1.5) {Type error}; \node[note] at (3.6,-2.15) {\texttt{callout}};
+    \node[badge] at (3.2,-2.9) {1}; \node[badge] at (3.75,-2.9) {2}; \node[note] at (4.6,-2.9) {\texttt{badge}};
+    \codewindow{w}{7.1,-.3}{\textbf{fact} peak\_time:\\\ \ model = TwoCompartment\\\ \ claim = $t_{\max} \approx 12 \pm 6$ h}
+    \node[note] at (7.1,-1.35) {\texttt{\textbackslash codewindow}};
+    \node[lbl] at (6.2,-2.3) {A label}; \node[note] at (6.2,-2.7) {\texttt{lbl}};
+    \node[note] at (8,-2.3) {a quiet note}; \node[note] at (8,-2.7) {\texttt{note}};
+    \node[icon=database] (d) at (10.6,.1) {}; \node[icon=chip] (c) at (12,.1) {};
+    \figpanel{(d)(c)} \node[note] at (11.3,1.25) {\texttt{\textbackslash figpanel}};
+    \draw[brace] (10.1,-1.75) -- (12.5,-1.75); \node[note] at (11.3,-1.3) {\texttt{brace}};
+    \node[icon scale=.55, icon=robot] at (10.4,-2.6) {};
+    \node[icon=robot, icon fill=figred!35] at (11.3,-2.6) {};
+    \node[icon scale=.55, icon=check] at (12.1,-2.4) {}; \node[icon scale=.55, icon=cross] at (12.1,-2.9) {};
+    \node[note] at (11.3,-3.55) {\texttt{icon scale}, \texttt{icon fill}};
+  \end{tikzpicture}
+\end{frame}
+
+\newcommand{\pipeline}[2][]{%
+  \begin{tikzpicture}[#1]
+    \node[icon=flask, caption=Experiments] (exp) at (0,0) {};
+    \node[icon=pages, caption=Literature] (lit) at (1.7,0) {};
+    \node[icon=robot, caption=Agent] (agent) at (4.7,0) {};
+    \codewindow{prog}{8.1,0}{\textbf{model} surrogate:\\\ \ inputs = $x,\ \theta$\\\ \ loss = $\lVert r(u_\theta)\rVert^2$}
+    \node[icon=bell, caption={Calibrated \alert{posterior}}] (post) at (12.3,0) {};
+    \node[lbl, below=1pt of prog] (progcap) {Model program};
+    \node[lbl, above=-2pt of post] (ptheta) {$p(\theta \mid \mathcal{D})$};
+    \draw[flow] (lit) -- (agent);
+    \draw[thin flow] (agent) -- node[note, above] {writes} (prog);
+    \draw[flow] (prog) -- (post);
+    \node[lbl] (g) at (.85,1.05) {Gather evidence};
+    \node[badge, above=1pt of g] {1};
+    \node[badge] at (8.1,1.5) {2};
+    \node[badge, above=1pt of ptheta] {3};
+    \draw[thin flow] ([yshift=-5mm]post.south) -- ++(0,-.6) -| node[note, above, pos=.25] {check and retry} ([yshift=-5mm]agent.south);
+    #2
+  \end{tikzpicture}}
+
+\begin{frame}{A figure built from them}
+  \centering\vspace{7mm}
+  \pipeline{}
+\end{frame}
+
+\begin{frame}{Panels and a thumbnail}
+  \place{.63}{.04}[.34]{\pipeline[thumbnail=.33]{\figpanel[fill=figfill!60]{(prog)(progcap)}}}
+  \centering\vspace{11mm}
+  \begin{tikzpicture}
+    \node[icon=field, caption=Simulation data] (sim) at (0,.9) {};
+    \node[icon=flask, caption=Measurements] (meas) at (0,-1.2) {};
+    \node[icon=network, caption=Surrogate] (net) at (3.6,-.15) {};
+    \node[icon=chip, caption=Training] (gpu) at (5.5,-.15) {};
+    \node[icon=plot, caption={Prediction with \alert{uncertainty}}] (pred) at (9.4,-.15) {};
+    \node[icon=person, caption=Engineer] (eng) at (12.6,-.15) {};
+    \figpanel{(net)(gpu)([yshift=-4mm]net.south)}
+    \draw[flow] (sim.east) -- ([yshift=2mm,xshift=-3mm]net.west);
+    \draw[flow] (meas.east) -- ([yshift=-2mm,xshift=-3mm]net.west);
+    \draw[flow] ([xshift=3mm]gpu.east) -- (pred);
+    \draw[flow] ([xshift=4mm]pred.east) -- (eng);
+    \node[badge] at (0,1.9) {1}; \node[badge] at (4.55,1.05) {2}; \node[badge] at (9.4,.85) {3};
+  \end{tikzpicture}
+\end{frame}
+
+\begin{frame}{Revealed in steps}
+  \centering\vspace{9mm}
+  \begin{tikzpicture}
+    \useasboundingbox (-.8,-1.3) rectangle (9.6,1);
+    \node[icon=database, caption=Data] (d) at (0,0) {};
+    \onslide<2->{\node[icon=gear, caption=Solver] (s) at (4.4,0) {}; \draw[flow] (d) -- (s);}
+    \onslide<3->{\node[icon=bulb, caption=Insight] (b) at (8.8,0) {}; \draw[flow] (s) -- (b);}
+  \end{tikzpicture}
+\end{frame}

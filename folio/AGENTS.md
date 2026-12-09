@@ -24,6 +24,10 @@ draft endpoint and `scripts/deck_draft.py`, `\place` and the draft-only grid in
 `starter/deck/foliodeck.sty`, and the starter deck compiling from the cache. The
 paper screen and paper builds stay exactly as they are.
 
+Figure kit: `starter/deck/foliofig.sty` (TikZ icons and diagram parts), copied
+identically into each deck template, with `starter/figure-gallery.tex` as its
+reference deck and `test_figure_kit.py` holding the icon list. See README.
+
 ## AI runs
 
 Sol runs through the Codex CLI and Opus through the `claude` CLI, chosen per

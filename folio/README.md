@@ -111,6 +111,38 @@ from a labmate's deck that uses it. After adding a template,
 run `.venv/bin/python scripts/prime_tex_cache.py` once so its fonts and
 packages are cached.
 
+### Figure kit
+
+Every starter deck carries `foliofig.sty`: icons and diagram parts drawn with
+TikZ, so a schematic is deck source in the deck's own fonts rather than a
+pasted image. Each icon is a node, so arrows attach to it by name:
+
+```latex
+\begin{tikzpicture}
+  \node[icon=flask, caption=Experiments] (exp) at (0,0) {};
+  \node[icon=robot, caption=Agent] (agent) at (3,0) {};
+  \draw[flow] (exp) -- (agent);
+\end{tikzpicture}
+```
+
+- **Icons:** `flask pages robot person gear funnel bell graph network database
+  plot magnifier chip bulb field server check cross`.
+- **Parts:** `flow`, `thin flow`, `dashed flow` (arrows), `block`, `callout`,
+  `badge`, `lbl`, `note`, `brace`, `\figpanel{(a)(b)}` (grey panel behind
+  nodes), `\codewindow{name}{x,y}{lines}`.
+- **Size and colour:** `icon scale=0.6` before `icon=`; `thumbnail=0.35` on a
+  `tikzpicture` for a small copy of a whole figure; icons fill with the colour
+  `figfill` (`\colorlet{figfill}{...}` for the deck, `icon fill=...` for one).
+- **Reveals:** `\onslide<2->{...}` inside the picture.
+
+`starter/figure-gallery.tex` holds five example frames showing all of it;
+paste them into any deck to see the kit in that deck's look. The copies of
+`foliofig.sty` are kept identical by `test_figure_kit.py`; edit
+`starter/deck/foliofig.sty` and copy it to the templates. A new icon is one
+`fig/<name>/.pic` entry, drawn within about 1 cm by 1.2 cm around the origin,
+plus its name in the gallery and in the test's list. Existing decks keep the
+copy they were created with.
+
 Decks also compile from cached TeX resources. Setup primes everything the
 starter deck uses (`.venv/bin/python scripts/prime_tex_cache.py` repeats it). A
 package the deck has not used before, or a misspelt package name, fails with a

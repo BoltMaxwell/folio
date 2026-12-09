@@ -1,0 +1,160 @@
+% foliofig: icons and diagram parts for slide figures, drawn with TikZ.
+%
+%   \node[icon=flask, caption=Experiments] (exp) at (0,0) {};
+%   \draw[flow] (exp) -- (model);
+%
+% Every icon is a node, so arrows attach to it and `caption=` labels it.
+% Icons: flask pages robot person gear funnel bell graph network database
+%        plot magnifier chip bulb field server check cross
+% Parts: flow, thin flow, dashed flow, block, badge, lbl, note, callout,
+%        brace, \figpanel, \codewindow.
+% Sizes: `icon scale=0.6` before `icon=` for one icon; `thumbnail=0.4` on the
+%        tikzpicture for a small copy of a whole figure.
+% Colour: icons fill with `figfill`; change it for the deck with
+%        \colorlet{figfill}{...}, or for one icon with `icon fill=...`.
+\ProvidesPackage{foliofig}[2026/12/09 Folio figure kit]
+\RequirePackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,fit,backgrounds,decorations.pathreplacing}
+
+\providecolor{figgold}{HTML}{CFB991}
+\colorlet{figfill}{figgold}
+\definecolor{figpanel}{HTML}{E9E6E0}
+\definecolor{figred}{HTML}{C00000}
+\definecolor{figmute}{HTML}{6F6F6F}
+\newlength\figlw \setlength\figlw{1pt}   % the one stroke weight
+\newcommand\figiconscale{1}
+
+\tikzset{
+  ico/.style={draw=black, line width=\figlw, line join=round, line cap=round},
+  % --- parts -----------------------------------------------------------
+  flow/.style={-{Triangle[length=0pt 4.2, width=0pt 4.8]}, line width=2.2\figlw, draw=black,
+    shorten >=2pt, shorten <=2pt},
+  thin flow/.style={-{Triangle[length=0pt 5.5, width=0pt 5.5]}, line width=1.1\figlw, draw=black,
+    rounded corners=5pt},
+  dashed flow/.style={thin flow, dash pattern=on 3pt off 2.2pt},
+  lbl/.style={font=\footnotesize, align=center, text=black, inner sep=1.5pt},
+  note/.style={font=\scriptsize, align=center, text=figmute, inner sep=2pt},
+  badge/.style={circle, fill=black, text=white, font=\scriptsize\bfseries, inner sep=1pt,
+    minimum size=4.2mm},
+  block/.style={draw=black, line width=\figlw, rounded corners=2pt, fill=figfill,
+    font=\footnotesize, align=center, inner sep=5pt, minimum height=7mm, minimum width=14mm},
+  callout/.style={draw=black, line width=\figlw, rounded corners=3pt, fill=white,
+    font=\footnotesize, align=center, inner sep=5pt},
+  panel/.style={rounded corners=3pt, fill=figpanel, inner sep=5pt},
+  brace/.style={decorate, decoration={brace, amplitude=4pt}, draw=black, line width=\figlw},
+  caption/.style={label={[lbl, label distance=-2pt]below:{\strut #1}}},
+  % --- icons as nodes --------------------------------------------------
+  icon scale/.code={\def\figiconscale{#1}\pgfmathsetlength\figlw{max(#1,0.55)*1pt}},
+  icon fill/.code={\colorlet{figfill}{#1}},
+  icon/.style={shape=rectangle, inner sep=0pt, outer sep=1.5pt,
+    minimum width=\figiconscale*1.15cm, minimum height=\figiconscale*1.38cm,
+    path picture={\pic[x=1cm, y=1cm, scale=\figiconscale]
+      at (path picture bounding box.center) {fig/#1};}},
+  thumbnail/.style={scale=#1, transform shape,
+    /utils/exec={\pgfmathsetlength\figlw{max(#1,0.45)*1pt}}},
+  % --- the drawings (unit: cm, each within about 1 x 1.2) --------------
+  fig/flask/.pic={
+    \fill[figfill] (-.271,-.15)--(-.4,-.45)--(.4,-.45)--(.271,-.15)--cycle;
+    \draw[ico] (-.12,.55)--(-.12,.2)--(-.4,-.45)--(.4,-.45)--(.12,.2)--(.12,.55);
+    \draw[ico] (-.18,.55)--(.18,.55);
+    \draw[ico, line width=.6\figlw, fill=white] (-.08,-.3) circle (.045) (.1,-.24) circle (.035);},
+  fig/pages/.pic={
+    \foreach \d in {.12,.06,0}{
+      \draw[ico, fill=white] (-.36+\d,-.5+\d) rectangle (.24+\d,.38+\d);}
+    \foreach \y in {.16,-.04,-.24}{
+      \draw[ico, line width=.7\figlw] plot[smooth, domain=-.24:.12, samples=13]
+        (\x,{\y+.035*sin(\x*2000)});}},
+  fig/robot/.pic={
+    \draw[ico] (0,.34)--(0,.54); \fill (0,.56) circle (.055);
+    \fill (-.5,-.1) rectangle (-.42,.14) (.42,-.1) rectangle (.5,.14);
+    \draw[ico, fill=figfill, rounded corners=2pt] (-.42,-.32) rectangle (.42,.34);
+    \draw[ico, line width=.7\figlw, fill=white] (-.17,.08) circle (.085) (.17,.08) circle (.085);
+    \fill (-.17,.08) circle (.03) (.17,.08) circle (.03);
+    \draw[ico] (-.12,-.16)--(.12,-.16);},
+  fig/person/.pic={
+    \draw[ico, fill=figfill] (-.4,-.46) .. controls (-.4,-.02) and (.4,-.02) .. (.4,-.46) -- cycle;
+    \draw[ico, fill=figfill] (0,.26) circle (.2);},
+  fig/gear/.pic={
+    \draw[ico, fill=figfill] (-12:.33)
+      \foreach \a in {0,45,...,315} { -- (\a-12:.33) -- (\a-7:.47) -- (\a+7:.47) -- (\a+12:.33) } -- cycle;
+    \draw[ico, fill=white] (0,0) circle (.14);},
+  fig/funnel/.pic={
+    \draw[ico, fill=figfill] (-.36,.42)--(.08,.1)--(.48,.1)--(.48,-.1)--(.08,-.1)--(-.36,-.42);
+    \draw[ico, fill=figfill!35!white] (-.36,0) ellipse (.1 and .42);},
+  fig/bell/.pic={
+    \draw[ico, line width=.7\figlw, dash pattern=on 2pt off 1.6pt]
+      plot[smooth, domain=-.5:.5, samples=31] (\x,{-.4+.3*exp(-(\x*\x)/.12)});
+    \draw[ico, fill=figfill] plot[smooth, domain=-.36:.36, samples=31]
+      (\x,{-.4+.92*exp(-(\x*\x)/.018)}) -- cycle;
+    \draw[ico] (-.52,-.4)--(.52,-.4);},
+  fig/graph/.pic={
+    \foreach \p/\q in {{(-.3,.24)}/{(-.1,.08)}, {(-.3,-.24)}/{(-.1,-.08)}, {(.13,0)}/{(.27,0)}}{
+      \draw[ico, line width=.9\figlw, -{Triangle[length=0pt 3.2, width=0pt 3.2]}] \p -- \q;}
+    \draw[ico, fill=white] (-.38,.3) circle (.1) (-.38,-.3) circle (.1) (0,0) circle (.1);
+    \draw[ico, fill=figfill] (.4,0) circle (.1);},
+  fig/network/.pic={
+    \foreach \a in {.3,0,-.3}{ \foreach \b in {.42,.14,-.14,-.42}{
+      \draw[line width=.45\figlw] (-.38,\a)--(0,\b);}}
+    \foreach \b in {.42,.14,-.14,-.42}{ \foreach \c in {.16,-.16}{
+      \draw[line width=.45\figlw] (0,\b)--(.38,\c);}}
+    \foreach \a in {.3,0,-.3}{ \draw[ico, line width=.8\figlw, fill=white] (-.38,\a) circle (.08);}
+    \foreach \b in {.42,.14,-.14,-.42}{ \draw[ico, line width=.8\figlw, fill=figfill] (0,\b) circle (.08);}
+    \foreach \c in {.16,-.16}{ \draw[ico, line width=.8\figlw, fill=white] (.38,\c) circle (.08);}},
+  fig/database/.pic={
+    \draw[ico, fill=white] (-.36,.28)--(-.36,-.3)
+      arc[start angle=180, end angle=360, x radius=.36, y radius=.13]--(.36,.28);
+    \draw[ico, fill=figfill] (0,.28) ellipse (.36 and .13);
+    \draw[ico] (-.36,-.01) arc[start angle=180, end angle=360, x radius=.36, y radius=.13];},
+  fig/plot/.pic={
+    \draw[figfill, line width=5\figlw, line cap=round]
+      plot[smooth] coordinates {(-.33,-.28)(-.2,.14)(-.04,.26)(.16,.1)(.4,-.02)};
+    \draw[ico, line width=.8\figlw]
+      plot[smooth] coordinates {(-.33,-.28)(-.2,.14)(-.04,.26)(.16,.1)(.4,-.02)};
+    \foreach \p in {(-.2,.14),(-.04,.26),(.16,.1),(.4,-.02)}{ \fill \p circle (.04);}
+    \draw[ico] (-.44,.44)--(-.44,-.42)--(.48,-.42);},
+  fig/magnifier/.pic={
+    \draw[line width=3\figlw, line cap=round] (.15,-.13)--(.4,-.42);
+    \draw[ico, fill=figfill!35!white] (-.08,.1) circle (.3);},
+  fig/chip/.pic={
+    \foreach \t in {-.16,0,.16}{
+      \draw[ico] (\t,.3)--(\t,.45) (\t,-.3)--(\t,-.45) (.3,\t)--(.45,\t) (-.3,\t)--(-.45,\t);}
+    \draw[ico, fill=figfill, rounded corners=1.5pt] (-.3,-.3) rectangle (.3,.3);
+    \draw[ico, line width=.7\figlw, fill=white] (-.14,-.14) rectangle (.14,.14);},
+  fig/bulb/.pic={
+    \draw[ico, fill=figfill] (-.13,-.18) .. controls (-.13,-.02) and (-.3,.02) .. (-.3,.2)
+      arc[start angle=180, end angle=0, radius=.3] .. controls (.3,.02) and (.13,-.02) .. (.13,-.18) -- cycle;
+    \draw[ico, fill=white] (-.13,-.42) rectangle (.13,-.18);
+    \draw[ico, line width=.7\figlw] (-.13,-.3)--(.13,-.3);},
+  fig/field/.pic={
+    \foreach \i in {0,1,2,3}{ \foreach \j in {0,1,2,3}{
+      \pgfmathtruncatemacro\figshade{12+88*exp(-((\i-2.1)^2+(\j-1.9)^2)/2.2)}
+      \fill[figfill!\figshade!white] (-.42+.21*\i,-.42+.21*\j) rectangle ++(.21,.21);}}
+    \draw[white, line width=.5\figlw] (-.21,-.42)--(-.21,.42) (0,-.42)--(0,.42) (.21,-.42)--(.21,.42)
+      (-.42,-.21)--(.42,-.21) (-.42,0)--(.42,0) (-.42,.21)--(.42,.21);
+    \draw[ico] (-.42,-.42) rectangle (.42,.42);},
+  fig/server/.pic={
+    \foreach \y in {.3,0,-.3}{
+      \draw[ico, fill=white, rounded corners=1.5pt] (-.4,\y-.12) rectangle (.4,\y+.12);
+      \fill[figfill] (-.27,\y) circle (.05); \draw[ico, line width=.6\figlw] (-.27,\y) circle (.05);
+      \draw[ico, line width=.8\figlw] (-.02,\y)--(.28,\y);}},
+  fig/check/.pic={
+    \fill (0,0) circle (.3);
+    \draw[white, line width=2.2\figlw, line cap=round, line join=round] (-.14,0)--(-.03,-.12)--(.15,.12);},
+  fig/cross/.pic={
+    \draw[figred, line width=2.8\figlw, line cap=round] (-.2,-.2)--(.2,.2) (-.2,.2)--(.2,-.2);},
+}
+
+% \figpanel[options]{(a)(b)...}: a grey rounded panel behind the named nodes.
+\newcommand{\figpanel}[2][]{%
+  \begin{scope}[on background layer]\node[panel, fit={#2}, #1] {};\end{scope}}
+
+% \codewindow[options]{name}{x,y}{line\\line}: a small editor window.
+\newcommand{\codewindow}[4][]{%
+  \node[draw=black!25, line width=.6pt, rounded corners=2pt, fill=black!4, inner sep=5pt,
+        font=\scriptsize\ttfamily, align=left, #1] (#2) at (#3) {\vphantom{X}\\#4};
+  \begin{scope}
+    \clip[rounded corners=2pt] (#2.south west) rectangle (#2.north east);
+    \fill[black!14] ([yshift=-2.6mm]#2.north west) rectangle (#2.north east);
+  \end{scope}
+  \foreach \figi/\figc in {0/figfill,1/black!45,2/black!45}{
+    \fill[\figc] ([xshift=2mm+\figi*1.6mm, yshift=-1.3mm]#2.north west) circle (.45mm);}}
