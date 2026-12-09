@@ -2,12 +2,12 @@
 % Frames only. Paste them into a deck that loads foliofig (and foliodeck, for
 % \place) to see the kit in that deck's look.
 \begin{frame}{The icon set}
-  \centering\vspace{2mm}
+  \centering
   \begin{tikzpicture}
     \foreach \n [count=\i from 0] in {flask,pages,robot,person,gear,funnel,bell,graph,network,
         database,plot,magnifier,chip,bulb,field,server,check,cross}{
       \pgfmathsetmacro\x{mod(\i,6)*2.35}
-      \pgfmathsetmacro\y{-int(\i/6)*1.95}
+      \pgfmathsetmacro\y{-int(\i/6)*1.7}
       \node[icon=\n, caption={\texttt{\n}}] at (\x,\y) {};}
   \end{tikzpicture}
 \end{frame}
