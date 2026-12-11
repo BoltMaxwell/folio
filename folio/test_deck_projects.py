@@ -7,7 +7,10 @@ import urllib.request
 from pathlib import Path
 from unittest.mock import patch
 
+import latex_server
 import paper_projects
+from assistant_store import Assistant
+from connector_store import Connector
 from folio_config import DEFAULT_EDITABLE as EDITABLE
 from latex_server import LocalHTTPServer, Workspace
 from paper_projects import Projects, project_handler
@@ -56,8 +59,60 @@ class DeckProjectTests(unittest.TestCase):
         with patch.object(Workspace, 'compile'):
             made = self.projects.create('Group meeting', kind='deck')
         ws = self.projects.get(made['id'])
-        self.assertEqual(ws.files, ('main.tex',))
+        self.assertEqual(ws.files, ('main.tex', 'notes.md'))
         self.assertEqual(ws.warnings, [])
+
+    def deck(self):
+        with patch.object(Workspace, 'compile'):
+            made = self.projects.create('Group meeting', kind='deck')
+        return self.projects.get(made['id'])
+
+    def test_notes_listed_last_with_label_even_when_missing(self):
+        ws = self.deck()
+        self.assertFalse((ws.project / 'notes.md').exists())
+        self.assertEqual(ws.file_list()[-1], {'path': 'notes.md', 'label': 'Speaker notes'})
+        self.assertFalse(any('notes.md' in w for w in ws.warnings))
+
+    def test_missing_notes_read_as_template_and_first_save_creates(self):
+        ws = self.deck()
+        got = ws.file('notes.md')
+        self.assertEqual(got['content'], latex_server.NOTES_TEMPLATE)
+        saved = ws.save('notes.md', '## A\nsay this\n', got['version'])
+        self.assertEqual((ws.project / 'notes.md').read_text(), '## A\nsay this\n')
+        self.assertEqual(saved['path'], 'notes.md')
+
+    def test_notes_never_reach_compile_or_revision(self):
+        ws = self.deck()
+        before = ws.revision
+        ws.save('notes.md', '## A\nx\n', ws.file('notes.md')['version'])
+        self.assertNotIn('notes.md', ws.sources())
+        self.assertEqual(ws.revision, before)
+
+    def test_draft_refuses_notes(self):
+        ws = self.deck()
+        with self.assertRaises(ValueError):
+            ws.draft({'notes.md': 'x'})
+
+    def test_other_markdown_and_paper_projects_refused(self):
+        ws = self.deck()
+        for name in ('other.md', 'sub/notes.md', 'NOTES.md'):
+            self.assertIsNotNone(latex_server.source_problem(ws.project, name, 'deck'), name)
+        self.assertIsNotNone(latex_server.source_problem(self.ws.project, 'notes.md', 'paper'))
+        with self.assertRaises(ValueError):
+            self.ws.file('notes.md')
+
+    def test_deck_without_notes_file_still_reports_status(self):
+        ws = self.deck()
+        self.assertIn('files', ws.status())
+
+    def test_connector_context_survives_editor_on_notes(self):
+        ws = self.deck()
+        connector = Connector(ws, Assistant(ws))
+        connector.configure(True)
+        connector.publish_editor({'path': 'notes.md', 'document': 'x', 'selection': ''})
+        context = connector.invoke('folio_context', {})
+        self.assertEqual(list(context['sources']), ['main.tex'])
+        self.assertIsNone(context['activeEditor'])
 
     def test_paper_create_still_copies_manuscript_starter(self):
         with patch.object(Workspace, 'compile'):

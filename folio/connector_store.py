@@ -49,6 +49,8 @@ class Connector:
 
     def publish_editor(self, data):
         self.workspace.path(data['path'])
+        if data['path'] not in self.workspace.sources():
+            return {'ok': True}  # Speaker notes are not a manuscript source for the connector.
         document, selection = data['document'], data['selection']
         if not isinstance(document, str) or len(document) > 1_000_000 or not isinstance(selection, str):
             raise ValueError('Invalid editor context.')

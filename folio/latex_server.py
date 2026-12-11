@@ -56,6 +56,16 @@ def atomic(path, text):
 
 
 SOURCE_SUFFIXES = {'.tex', '.bib'}
+NOTES_FILE = 'notes.md'  # Speaker notes: editable in a deck project only, never a compile source.
+NOTES_LABEL = 'Speaker notes'
+NOTES_TEMPLATE = '''Speaker notes for this deck. Text above the first heading is ignored.
+
+Each "## " heading names a slide: its title, or the label in
+\\begin{frame}[label=...]. The text under it shows while that slide is up.
+
+## Title of a slide
+What to say on this slide.
+'''
 REFERENCE = re.compile(r'\\(input|include|bibliography|addbibresource)\s*\{([^{}]*)\}')
 HEADINGS = [re.compile(r'\\' + level + r'\*?\s*(?:\[[^\]]*\])?\s*\{') for level in ('(?:chapter|section)', 'subsection')]
 MAIN_FILE = 'main.tex'
@@ -84,10 +94,11 @@ def strip_comments(text):
     return '\n'.join(lines)
 
 
-def source_problem(project, name):
+def source_problem(project, name, kind='paper'):
     """Why `name` may not be an editable source of `project`, or None."""
     path = Path(name)
-    if not name or path.is_absolute() or '..' in path.parts or path.suffix not in SOURCE_SUFFIXES:
+    notes = kind == 'deck' and name == NOTES_FILE
+    if not name or path.is_absolute() or '..' in path.parts or (path.suffix not in SOURCE_SUFFIXES and not notes):
         return 'must be a relative .tex or .bib path inside the project'
     full = Path(project) / name
     if not full.resolve().is_relative_to(Path(project).resolve()) or any(
@@ -222,7 +233,9 @@ class Workspace:
         candidates += [name for name in (extras if isinstance(extras, list) else []) if name not in candidates]
         files = []
         for name in candidates:
-            problem = source_problem(self.project, name) if isinstance(name, str) else 'is not a path'
+            if name == NOTES_FILE:
+                continue  # Added last for a deck; never a compile source or a paper file.
+            problem = source_problem(self.project, name, self.kind) if isinstance(name, str) else 'is not a path'
             if problem:
                 warnings.append(f'Skipped {name}; it {problem}.')
             elif not (self.project / name).is_file():
@@ -232,9 +245,14 @@ class Workspace:
                 files.append(name)
         if MAIN_FILE not in files:
             files.insert(0, MAIN_FILE)  # Missing main is a per-request error, not a startup crash.
+        if self.kind == 'deck':
+            files.append(NOTES_FILE)  # Listed even before it exists; the first save creates it.
         names = override.get('labels', {}) if isinstance(override.get('labels'), dict) else {}
         labels = {}
         for name in files:
+            if name == NOTES_FILE:
+                labels[name] = NOTES_LABEL
+                continue
             try:
                 text = (self.project / name).read_text(errors='replace')
             except OSError:
@@ -251,16 +269,20 @@ class Workspace:
     def path(self, name):
         if name not in self.files:
             raise ValueError('This file is not an editable manuscript source.')
-        if source_problem(self.project, name):
+        if source_problem(self.project, name, self.kind):
             raise ValueError('Source path is outside this isolated project.')
         return self.project / name
 
     def sources(self):
-        return {name: self.path(name).read_text() for name in self.files}
+        return {name: self.path(name).read_text() for name in self.files if name != NOTES_FILE}
 
     def file(self, name):
         with self.lock:
-            text = self.path(name).read_text()
+            path = self.path(name)
+            if name == NOTES_FILE and not path.exists():
+                text = NOTES_TEMPLATE
+            else:
+                text = path.read_text()
             return {'path': name, 'content': text, 'version': digest(text)}
 
     def save(self, name, content, version, message='Edit manuscript'):
@@ -379,6 +401,8 @@ class Workspace:
         if not isinstance(files, dict) or not isinstance(grid, bool):
             raise ValueError('Invalid draft.')
         for name, text in files.items():
+            if name == NOTES_FILE:
+                raise ValueError('notes.md is not a compile source.')
             self.path(name)
             if not isinstance(text, str) or len(text) > 1_000_000:
                 raise ValueError('Source text is too large or invalid.')
