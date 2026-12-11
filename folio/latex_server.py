@@ -280,9 +280,10 @@ class Workspace:
         with self.lock:
             path = self.path(name)
             if name == NOTES_FILE and not path.exists():
-                text = NOTES_TEMPLATE
-            else:
-                text = path.read_text()
+                # `missing` tells the notes view the deck has no notes, so the template's example heading is not
+                # reported as matching no slide.
+                return {'path': name, 'content': NOTES_TEMPLATE, 'version': digest(NOTES_TEMPLATE), 'missing': True}
+            text = path.read_text()
             return {'path': name, 'content': text, 'version': digest(text)}
 
     def save(self, name, content, version, message='Edit manuscript'):

@@ -13,6 +13,7 @@ import { AssistantPane } from '@/components/assistant-pane';
 import { LineEditsScreen } from '@/components/line-edits';
 import { PaperSwitcher } from '@/components/paper-switcher';
 import { DeckStudio } from '@/components/deck-studio';
+import { PresentSlides } from '@/components/present-slides';
 import { Sparkles } from 'lucide-react';
 import { requestObjectiveSolution } from '@/lib/manual-navigation';
 import { applyRefine } from '@/lib/refine';
@@ -389,15 +390,18 @@ function LatexStudio() {
 }
 
 // Chooser: the deck screen for deck projects, the paper screen otherwise (including when the listing fails), and nothing
-// until the project's kind is known, so neither screen flashes in place of the other.
+// until the project's kind is known, so neither screen flashes in place of the other. A URL with `present` is a deck's
+// slides window (components/present-slides.tsx), which needs no listing.
 export default function Home() {
-  const [kind, setKind] = useState<'paper' | 'deck' | null>(null);
+  const [kind, setKind] = useState<'paper' | 'deck' | 'present' | null>(null);
   useEffect(() => {
+    if (new URLSearchParams(window.location.search).has('present')) { setKind('present'); return; }
     fetch('/latex-api/projects', { cache: 'no-store', signal: AbortSignal.timeout(5000) })
       .then(response => response.ok ? response.json() as Promise<{ projects: { id: string; kind?: string }[] }> : Promise.reject(new Error('Projects unavailable')))
       .then(listing => setKind(listing.projects.find(project => project.id === currentProject())?.kind === 'deck' ? 'deck' : 'paper'))
       .catch(() => setKind('paper'));
   }, []);
   if (!kind) return null;
+  if (kind === 'present') return <PresentSlides />;
   return kind === 'deck' ? <DeckStudio /> : <LatexStudio />;
 }

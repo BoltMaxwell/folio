@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { type DeckBuild } from '@/lib/deck';
 
 // Same URL pattern as latex-pdf's PdfPage; `width` asks the server for a smaller rendering (thumbnails use 320).
-function pageUrl(build: DeckBuild, page: number, width?: number, retry = 0) {
+export function pageUrl(build: DeckBuild, page: number, width?: number, retry = 0) {
   const query = [width ? `w=${width}` : '', retry ? `retry=${retry}` : ''].filter(Boolean).join('&');
   return projectUrl(`${build.pageBaseUrl || `/latex-api/build/${build.id}/page`}/${page}.png${query ? `?${query}` : ''}`);
 }

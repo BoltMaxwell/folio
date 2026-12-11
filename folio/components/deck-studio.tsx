@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { LatexEditor } from '@/components/latex-editor';
 import { PaperSwitcher } from '@/components/paper-switcher';
 import { DeckSlide, DeckStrip } from '@/components/deck-slide';
+import { PresentNotes, openSlides } from '@/components/present-notes';
 import { type DeckBuild, frameAtCursor, frameOfPage, lineOfFrame, stepPage } from '@/lib/deck';
 
 type SourceFile = { path: string; label: string };
@@ -58,6 +59,8 @@ export function DeckStudio() {
   const [jump, setJump] = useState<{ line: number; token: number } | null>(null);
   const [recovery, setRecovery] = useState<Source | null>(null);
   const [syncBusy, setSyncBusy] = useState(false);
+  // Present mode, pinned to the build and page captured at the click; `slides` is null when the popup was blocked.
+  const [presenting, setPresenting] = useState<{ build: DeckBuild; page: number; slides: Window | null } | null>(null);
   const state = useRef({ path: 'main.tex', content: '', saved: '', version: '', loaded: false });
   const saving = useRef<Promise<boolean> | null>(null);
   const loading = useRef(0);
@@ -199,12 +202,15 @@ export function DeckStudio() {
   function step(delta: 1 | -1) {
     if (pageCount) setPage(stepPage(frames, shownPage, delta, pageCount));
   }
+  // While presenting, the notes view owns the keyboard; neither handler acts.
   const keyboard = useEffectEvent((event: KeyboardEvent) => {
+    if (presenting) return;
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') { event.preventDefault(); event.stopPropagation(); void save(); }
     if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') { event.preventDefault(); event.stopPropagation(); void compile(); }
   });
   // Arrow keys walk the slides only when focus is outside the editor, form fields, dialogs and the splitter.
   const arrows = useEffectEvent((event: KeyboardEvent) => {
+    if (presenting) return;
     if ((event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || event.defaultPrevented) return;
     const target = event.target instanceof Element ? event.target : null;
     if (target?.closest('.cm-editor, input, select, textarea, [contenteditable], [role=dialog], [role=separator]')) return;
@@ -292,6 +298,13 @@ export function DeckStudio() {
     const timer = setTimeout(() => setDropped(''), 8000);
     return () => clearTimeout(timer);
   }, [dropped]);
+  // The slides window opens here, inside the click, so popup blockers allow it and a dev double-mount cannot open two.
+  function present() {
+    if (!build) return;
+    const slides = openSlides(build, shownPage);
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    setPresenting({ build, page: shownPage, slides });
+  }
   function toggleTheme() {
     setDark(!dark);
     try { localStorage.setItem('folio-latex-theme-v3', dark ? 'light' : 'dark'); } catch { /* Session preference still works. */ }
@@ -301,16 +314,19 @@ export function DeckStudio() {
     const rect = workspace.current.getBoundingClientRect();
     setSplit(Math.max(28, Math.min(68, (event.clientX - rect.left) / rect.width * 100)));
   }
-  const dirty = saveStatus !== 'Saved' || build?.revision !== status?.projectRevision;
+  // The editor has unsaved edits, or saved ones `compiled` was not built from (the Download label and the notes view's stale line).
+  const editedSince = (compiled: DeckBuild | null) => saveStatus !== 'Saved' || compiled?.revision !== status?.projectRevision;
+  const dirty = editedSince(build);
   const downloadLabel = !build ? 'Download PDF (compile first)' : dirty ? 'Download PDF (last compile, older than your edits)' : 'Download PDF';
+  const presentLabel = build ? 'Present' : 'Present (compile first)';
   const compileStatus = status?.building ? 'Compiling saved source' : dirty ? 'Changes not yet compiled' : 'Slides are up to date';
-  return <main className={`latex-studio deck-studio ${dragging ? 'deck-dragging' : ''}`}
+  return <><main className={`latex-studio deck-studio ${dragging ? 'deck-dragging' : ''}`} inert={!!presenting}
     onDragOver={event => { if (event.dataTransfer.types.includes('Files')) { event.preventDefault(); setDragging(true); } }}
     onDragLeave={event => { if (event.currentTarget === event.target || !event.relatedTarget) setDragging(false); }}
     // Capture phase, so a file drop never reaches CodeMirror, which would paste any text-like file (an EPS, a .txt) into
     // the source. A drag without files (moving text inside the editor) passes through untouched.
     onDropCapture={event => { if (event.dataTransfer.types.includes('Files')) { event.stopPropagation(); void drop(event); } }}>
-    <header className="studio-header"><div className="wordmark"><span className="logo"><Braces /></span><span>Folio <span className="product">/ Deck</span></span></div><PaperSwitcher onSave={save} path={source.path} onReload={()=>openFile(state.current.path)} /><div className="header-actions"><Button variant="ghost" size="icon" className="theme-button" aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} onClick={toggleTheme}>{dark ? <Sun /> : <Moon />}</Button>{build ? <Button variant="ghost" size="icon" className="theme-button" aria-label={downloadLabel} title={downloadLabel} nativeButton={false} render={<a href={projectUrl(`/latex-api/build/${build.id}/manuscript.pdf?download=1`)} download />}><Download /></Button> : <Button variant="ghost" size="icon" className="theme-button" aria-label={downloadLabel} title={downloadLabel} disabled><Download /></Button>}<Button className="compile-button" onClick={compile} disabled={!loaded || status?.building || !!recovery}><RefreshCw className={status?.building ? 'spinning' : ''} />{status?.building ? 'Compiling' : 'Recompile'}<kbd>⌘ ↵</kbd></Button></div></header>
+    <header className="studio-header"><div className="wordmark"><span className="logo"><Braces /></span><span>Folio <span className="product">/ Deck</span></span></div><PaperSwitcher onSave={save} path={source.path} onReload={()=>openFile(state.current.path)} /><div className="header-actions"><Button variant="ghost" size="icon" className="theme-button" aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} onClick={toggleTheme}>{dark ? <Sun /> : <Moon />}</Button>{build ? <Button variant="ghost" size="icon" className="theme-button" aria-label={downloadLabel} title={downloadLabel} nativeButton={false} render={<a href={projectUrl(`/latex-api/build/${build.id}/manuscript.pdf?download=1`)} download />}><Download /></Button> : <Button variant="ghost" size="icon" className="theme-button" aria-label={downloadLabel} title={downloadLabel} disabled><Download /></Button>}<Button variant="ghost" size="icon" className="theme-button" aria-label={presentLabel} title={presentLabel} onClick={present} disabled={!build}><Presentation /></Button><Button className="compile-button" onClick={compile} disabled={!loaded || status?.building || !!recovery}><RefreshCw className={status?.building ? 'spinning' : ''} />{status?.building ? 'Compiling' : 'Recompile'}<kbd>⌘ ↵</kbd></Button></div></header>
     <nav className="mobile-tabs" aria-label="Workspace pane"><button onClick={() => setMobile('pdf')} aria-pressed={mobile === 'pdf'}><Presentation />Slides</button><button onClick={() => setMobile('source')} aria-pressed={mobile === 'source'}><FileCode2 />Source</button></nav>
     <div className="studio-workbench">
     <div className="latex-workspace" ref={workspace} data-mobile={mobile} style={{ '--split': `${split}%` } as React.CSSProperties}>
@@ -352,5 +368,9 @@ export function DeckStudio() {
       </section>
     </div>
     </div>
-  </main>;
+  </main>
+  {presenting && <PresentNotes build={presenting.build} startPage={presenting.page} slides={presenting.slides}
+    stale={editedSince(presenting.build)}
+    onEnd={endPage => { setPresenting(null); setPage(endPage); }} />}
+  </>;
 }

@@ -81,6 +81,15 @@ class DeckProjectTests(unittest.TestCase):
         self.assertEqual((ws.project / 'notes.md').read_text(), '## A\nsay this\n')
         self.assertEqual(saved['path'], 'notes.md')
 
+    def test_missing_flag_only_while_notes_file_is_absent(self):
+        ws = self.deck()
+        got = ws.file('notes.md')
+        self.assertIs(got['missing'], True)
+        saved = ws.save('notes.md', '## A\nsay this\n', got['version'])
+        self.assertNotIn('missing', saved)
+        self.assertNotIn('missing', ws.file('notes.md'))
+        self.assertNotIn('missing', ws.file('main.tex'))
+
     def test_notes_never_reach_compile_or_revision(self):
         ws = self.deck()
         before = ws.revision
