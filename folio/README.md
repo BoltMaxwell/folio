@@ -109,7 +109,8 @@ clicker sends) advance, and so does a click on the slide in the slides window;
 **←**, **↑** and **Page Up** go back; the **Home** and **End** keys go to the
 first and last page; **F** toggles full screen in the slides window. The notes
 view shows the slide number, title, step, the clock and the elapsed time (it
-starts on the first move; click it to reset), then the notes in large type, the
+starts on the first move; click it to reset), and a pace clock when the notes
+set a time limit (below), then the notes in large type, the
 next slide's title, **A-** / **A+** for the text size and the **End** button,
 which closes the slides window and returns to the deck screen. If the slides
 window is closed or the browser blocks it, the notes view offers **Reopen
@@ -121,7 +122,11 @@ Speaker notes live in `notes.md` in the deck, shown in the editor's file menu as
 **Speaker notes**. It is saved and versioned like the other files but never
 compiled. The plain starter ships one with an example section; in a deck without
 the file, the first save creates it. One `##` heading per slide, and the text
-under it is that slide's notes; anything above the first heading is ignored. A
+under it is that slide's notes; anything above the first heading is ignored,
+except a line `time: 20` (minutes; `time: 12:30` also works), which sets the
+talk's time limit. The limit is split evenly over the slides, and the pace clock
+shows how far the elapsed time is past (`+`) or short of (`−`) the moment the
+current slide should be finished; it turns red when more than a minute behind. A
 line starting `## ` always starts a section, even inside a code fence:
 
 ```markdown

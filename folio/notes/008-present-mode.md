@@ -122,6 +122,16 @@ A sketch:
 - If some notes match no slide, a one-line warning says how many and names
   them.
 
+### Pace clock
+
+Added 2026-12-10 at the user's request. A line `time: 20` (minutes, or `12:30`)
+above the first heading of `notes.md` sets the talk's time limit $T$. With $N$
+slides, each gets $T/N$, so slide $k$ should be finished by $kT/N$. A third
+clock in the top line shows elapsed time minus that moment: `+` when behind,
+`−` when ahead, ticking with the other two. It is red when more than one minute
+behind (the user's threshold) and the normal ink colour otherwise. Reveal steps
+do not count as slides. Without a `time:` line the clock is not shown.
+
 ### Keys
 
 In either window: Right, Down, Space, PageDown and a click on the slide advance;

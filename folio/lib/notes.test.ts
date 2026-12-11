@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {matchNotes, parseNotes, plainTitle, renderNotes} from './notes.ts';
+import {matchNotes, parseNotes, parseTimeLimit, plainTitle, renderNotes} from './notes.ts';
 import type {Frame} from './deck.ts';
 
 const f = (title: string, label = ''): Frame => ({first: 1, last: 1, file: 'main.tex', line: 1, title, label});
@@ -51,4 +51,17 @@ test('renderNotes escapes HTML inside math', () => {
     assert.ok(!html.includes('<img'), src);
     assert.ok(!html.includes('href="javascript:'), src);
   }
+});
+
+test('parseTimeLimit reads a time line above the first heading, in seconds', () => {
+  assert.equal(parseTimeLimit('notes\ntime: 20\n\n## A\n'), 1200);
+  assert.equal(parseTimeLimit('Time limit: 12:30\r\n## A\n'), 750);
+  assert.equal(parseTimeLimit('  time : 7.5 min  \n'), 450);
+  assert.equal(parseTimeLimit('time: 45 minutes\n'), 2700);
+});
+test('parseTimeLimit ignores other text, zero, and lines under a heading', () => {
+  assert.equal(parseTimeLimit('no limit here\n## A\ntime: 20\n'), null);
+  assert.equal(parseTimeLimit('time: 0\n'), null);
+  assert.equal(parseTimeLimit('The time: 20 of day\n'), null);
+  assert.equal(parseTimeLimit(''), null);
 });

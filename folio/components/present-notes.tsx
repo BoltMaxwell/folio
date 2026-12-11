@@ -6,8 +6,8 @@ import { api, currentProject } from '@/lib/paper-project';
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { type DeckBuild, frameOfPage } from '@/lib/deck';
-import { matchNotes, parseNotes, plainTitle, renderNotes, type NoteMatch } from '@/lib/notes';
-import { channelName, presentAction, presentPage, slidesUrl, type PresentMessage } from '@/lib/present';
+import { matchNotes, parseNotes, plainTitle, renderNotes, type NoteMatch, parseTimeLimit } from '@/lib/notes';
+import { channelName, presentAction, presentPage, slidesUrl, type PresentMessage, formatPace, paceLate, paceSeconds } from '@/lib/present';
 
 const SIZE_KEY = 'folio-present-notes-size';
 const SIZES = { min: 16, max: 72, step: 4, initial: 32 };
@@ -38,6 +38,7 @@ export function PresentNotes({ build, startPage, stale, slides, saving, onEnd }:
   const [page, setPage] = useState(Math.max(1, Math.min(pageCount, startPage)));
   const [notes, setNotes] = useState<NoteMatch | null>(null);
   const [notesError, setNotesError] = useState('');
+  const [limit, setLimit] = useState<number | null>(null);
   const [windowState, setWindowState] = useState<'open' | 'blocked' | 'closed'>(slides ? 'open' : 'blocked');
   const [size, setSize] = useState(readSize);
   const [started, setStarted] = useState<number | null>(null);
@@ -86,12 +87,12 @@ export function PresentNotes({ build, startPage, stale, slides, saving, onEnd }:
   // author may have edited it elsewhere). A deck without the file has no notes, so the served template's example
   // heading is not reported as unmatched.
   const load = useEffectEvent(async () => {
-    if (!mapped) return;
     const token = ++loading.current;
     try {
       const file = await api<{ content: string; missing?: boolean }>('file?path=notes.md');
       if (token !== loading.current) return;
-      setNotes(file.missing ? { byFrame: frames.map(() => null), unmatched: [] } : matchNotes(parseNotes(file.content), frames));
+      setLimit(file.missing ? null : parseTimeLimit(file.content));
+      if (mapped) setNotes(file.missing ? { byFrame: frames.map(() => null), unmatched: [] } : matchNotes(parseNotes(file.content), frames));
       setNotesError('');
     } catch (err) { if (token === loading.current) setNotesError((err as Error).message); }
   });
@@ -143,13 +144,15 @@ export function PresentNotes({ build, startPage, stale, slides, saving, onEnd }:
   }
 
   const unmatched = notes?.unmatched || [];
+  const pace = limit === null ? 0 : paceSeconds(started === null ? 0 : now - started, frameIndex, slideCount, limit);
   return <div className="present-notes" role="dialog" aria-modal="true" aria-label="Presenter view" tabIndex={-1} ref={root}>
     <div className="present-bar">
       <span className="present-count" aria-label="Slide">{frameIndex + 1} / {slideCount}</span>
       <span className="present-title">{frame ? plainTitle(frame.title) : ''}</span>
       {frame && frame.last > frame.first && <span className="present-muted">step {page - frame.first + 1} / {frame.last - frame.first + 1}</span>}
-      <span className="present-muted" aria-label="Time">{new Date(now).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+      <span className="present-clock" aria-label="Time">{new Date(now).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
       <button className="present-elapsed" aria-label="Elapsed time (click to reset)" title="Elapsed time (click to reset)" onClick={() => setStarted(Date.now())}>{duration(started === null ? 0 : now - started)}</button>
+      {limit !== null && <span className="present-pace" data-late={paceLate(pace) || undefined} aria-label={pace > 0 ? 'Behind the time budget' : 'Ahead of the time budget'} title={`${duration(limit * 1000)} over ${slideCount} slides: time behind (+) or ahead (\u2212) of an even pace`}>{formatPace(pace)}</span>}
     </div>
     {windowState !== 'open' && <div className="present-warning"><span>{windowState === 'blocked' ? 'The slides window was blocked.' : 'The slides window is closed.'}</span><Button variant="outline" size="sm" onClick={reopen}>Reopen slides</Button></div>}
     {!mapped && <p className="present-warning">Notes are unavailable: this build&apos;s frames could not be matched to the source.</p>}

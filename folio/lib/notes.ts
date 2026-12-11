@@ -31,6 +31,20 @@ export function parseNotes(text: string): NoteSection[] {
   return out.map(({key, lines}) => ({key, body: lines.join('\n').replace(/^(?:[ \t]*\n)+/, '').trimEnd()}));
 }
 
+const TIME_LIMIT = /^[ \t]*time(?:[ \t]+limit)?[ \t]*:[ \t]*(\d+(?:\.\d+)?)(?::([0-5]\d))?[ \t]*(?:m|min|mins|minutes)?[ \t]*$/i;
+
+/** The talk's time limit in seconds, from a `time: 20` (minutes, or `12:30`) line above the first heading; null if none. */
+export function parseTimeLimit(text: string): number | null {
+  for (const line of text.split(/\r?\n/)) {
+    if (HEADING.test(line)) break;
+    const m = TIME_LIMIT.exec(line);
+    if (!m) continue;
+    const seconds = Math.round(Number(m[1]) * 60) + (m[2] ? Number(m[2]) : 0);
+    return seconds > 0 ? seconds : null;
+  }
+  return null;
+}
+
 const norm = (s: string | undefined) => plainTitle(s ?? '').toLowerCase();
 
 /** byFrame[i] is the notes body of frames[i] or null; unmatched lists the keys that found no frame. */

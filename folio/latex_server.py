@@ -58,7 +58,8 @@ def atomic(path, text):
 SOURCE_SUFFIXES = {'.tex', '.bib'}
 NOTES_FILE = 'notes.md'  # Speaker notes: editable in a deck project only, never a compile source.
 NOTES_LABEL = 'Speaker notes'
-NOTES_TEMPLATE = '''Speaker notes for this deck. Text above the first heading is ignored.
+NOTES_TEMPLATE = '''Speaker notes for this deck. Text above the first heading is ignored, except
+a line such as "time: 20", which sets a 20-minute limit for the pace clock.
 
 Each "## " heading names a slide: its title, or the label in
 \\begin{frame}[label=...]. The text under it shows while that slide is up.

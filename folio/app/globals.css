@@ -179,7 +179,9 @@ button,a,select { touch-action:manipulation; } button { cursor:pointer; } button
 .present-title { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
 .present-next { font-weight:400; color:var(--muted); }
 .present-muted { color:var(--muted); white-space:nowrap; }
-.present-elapsed { padding:2px 6px; border-radius:5px; font:inherit; color:var(--ink); background:transparent; border:0; cursor:pointer; }
+.present-pace[data-late] { color:var(--danger); }
+.present-clock,.present-elapsed,.present-pace { font-size:1.7rem; font-weight:600; line-height:1; white-space:nowrap; color:var(--ink); }
+.present-elapsed { padding:2px 6px; border-radius:5px; font-family:inherit; font-variant-numeric:inherit; background:transparent; border:0; cursor:pointer; }
 .present-elapsed:hover { background:var(--soft); }
 .present-warning { flex:none; display:flex; align-items:center; gap:12px; margin:0; padding:6px 24px; font-size:.6rem; color:var(--ink); background:var(--soft); border-bottom:1px solid var(--line); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .present-unmatched { display:block; color:var(--danger); }

@@ -48,3 +48,24 @@ export function channelName(project: string, buildId: string): string {
 export function slidesUrl(project: string, buildId: string, page: number): string {
   return `?${new URLSearchParams({project, present: buildId, page: String(page)})}`;
 }
+
+/**
+ * Seconds behind (positive) or ahead (negative) of an even per-slide budget: with `limitSeconds` split equally over
+ * `slideCount` slides, slide `slideIndex` (0-based) should be finished by (slideIndex + 1) shares of it.
+ */
+export function paceSeconds(elapsedMs: number, slideIndex: number, slideCount: number, limitSeconds: number): number {
+  if (slideCount <= 0) return 0;
+  return Math.trunc(elapsedMs / 1000 - (slideIndex + 1) * limitSeconds / slideCount);
+}
+
+/** `+1:10` when behind, `−0:30` when ahead, `0:00` on the mark. */
+export function formatPace(seconds: number): string {
+  const whole = Math.abs(Math.trunc(seconds));
+  const sign = seconds > 0 && whole ? '+' : seconds < 0 && whole ? '\u2212' : '';
+  return `${sign}${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
+}
+
+/** More than a minute behind: the pace clock turns red. */
+export function paceLate(seconds: number): boolean {
+  return seconds > 60;
+}
