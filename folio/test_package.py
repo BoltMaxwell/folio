@@ -56,7 +56,9 @@ class PackageTests(unittest.TestCase):
             with zipfile.ZipFile(result['archive']) as archive:
                 for name in ('starter/deck/main.tex', 'starter/deck/foliodeck.sty', 'starter/deck/foliofig.sty', 'starter/deck/foliocat.sty'):
                     self.assertEqual(archive.read('folio/' + name), (ROOT / name).read_bytes())
-                for name in ('deck.py', 'lib/deck.ts', 'scripts/deck_draft.py'):
+                for name in ('deck.py', 'lib/deck.ts', 'scripts/deck_draft.py', 'starter/deck/notes.md',
+                             'lib/notes.ts', 'lib/notes.test.ts', 'lib/present.ts', 'lib/present.test.ts',
+                             'lib/line-edits.ts', 'scripts/check_present.mjs'):
                     self.assertEqual(archive.read('folio/' + name), (ROOT / name).read_bytes())
 
 

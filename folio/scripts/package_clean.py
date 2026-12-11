@@ -16,9 +16,10 @@ test_latex_server.py test_objectives.py test_objectives_http.py
 test_assistant.py test_connector.py test_paper_projects.py test_package.py test_refine.py test_line_edits.py
 test_deck.py test_deck_builds.py test_deck_projects.py test_deck_starter.py test_deck_draft_script.py
 lib/utils.ts lib/manual-navigation.ts lib/paper-project.ts lib/refine.ts lib/refine.test.ts lib/deck.ts lib/deck.test.ts public/favicon.svg
+lib/notes.ts lib/notes.test.ts lib/present.ts lib/present.test.ts lib/line-edits.ts lib/line-edits.test.ts
 scripts/build_synctex.py scripts/prime_tex_cache.py scripts/prepare_solution_manual.py
 scripts/check_native.py scripts/package_clean.py scripts/connect_chatgpt.py scripts/deck_draft.py
-scripts/setup.py scripts/check_portable.mjs'''.split()
+scripts/setup.py scripts/check_portable.mjs scripts/check_present.mjs'''.split()
 DOCS = ('README.md', 'AGENTS.md', 'PERSONAL_CONNECTIONS.md', 'CHATGPT_CONNECTOR.md', 'VERIFICATION.md')
 EDITABLE = ['main.tex', 'manuscript.tex', 'materials_and_methods.tex',
             'results_body.tex', 'references.bib', 'methods_references.bib']

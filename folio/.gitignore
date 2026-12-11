@@ -8,6 +8,7 @@ dist/
 __pycache__/
 *.pyc
 *.tsbuildinfo
+*.bak
 .DS_Store
 ._*
 workspace/history/

@@ -111,15 +111,18 @@ first and last page; **F** toggles full screen in the slides window. The notes
 view shows the slide number, title, step, the clock and the elapsed time (it
 starts on the first move; click it to reset), then the notes in large type, the
 next slide's title, **A-** / **A+** for the text size and the **End** button,
-which closes the slides window and returns to the deck screen. If the slides window is closed or the browser blocks it, the
-notes view offers **Reopen slides**.
+which closes the slides window and returns to the deck screen. If the slides
+window is closed or the browser blocks it, the notes view offers **Reopen
+slides**. If the deck tab is reloaded during a talk, the slides window keeps
+working on its own, and pressing **Present** again reconnects the notes (from
+the slide shown in the slide pane).
 
 Speaker notes live in `notes.md` in the deck, shown in the editor's file menu as
 **Speaker notes**. It is saved and versioned like the other files but never
-compiled. The plain starter ships one with an example section; in a deck
-without the file, the first save creates it. One `##` heading per slide, and
-the text under it is that slide's notes; anything above the first heading is
-ignored:
+compiled. The plain starter ships one with an example section; in a deck without
+the file, the first save creates it. One `##` heading per slide, and the text
+under it is that slide's notes; anything above the first heading is ignored. A
+line starting `## ` always starts a section, even inside a code fence:
 
 ```markdown
 Reminders to myself go here.
@@ -155,14 +158,14 @@ With **Deck (slides)** chosen, the New dialog offers a **Template** list: the
 plain starter, then every folder in `starter/decks/`. A template is a folder
 holding `template.json` (`{"name": "Shown name"}`), a `main.tex` of example
 slides, and whatever that look needs beside it (a `.sty` file, logo images, a
-copy of `foliodeck.sty`), optionally with a `notes.md` of example speaker
-notes. Its folder name (lowercase letters, digits, hyphens)
-is its id. A new deck gets a copy of the folder, so later changes to a
-template do not touch existing decks. Templates are personal: they tend to
-carry an institution's logo, so `starter/decks/` is git-ignored and is not
-included in the packaged Folio. Add your own folders there. After adding a
-template, run `.venv/bin/python scripts/prime_tex_cache.py` once so its fonts and
-packages are cached.
+copy of `foliodeck.sty`), optionally with a `notes.md` of example speaker notes.
+Its folder name (lowercase letters, digits, hyphens) is its id. A new deck gets
+a copy of the folder, so later changes to a template do not touch existing
+decks. Templates are personal: they tend to carry an institution's logo, so
+`starter/decks/` is git-ignored and is not included in the packaged Folio. Add
+your own folders there. After adding a template, run
+`.venv/bin/python scripts/prime_tex_cache.py` once so its fonts and packages are
+cached.
 
 ### Figure kit
 

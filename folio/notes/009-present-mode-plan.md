@@ -80,7 +80,7 @@ def test_frame_table_fallback_has_empty_labels(self):
 
 **Files:**
 - Modify: `latex_server.py` (`source_problem`, `Workspace.discover`, `path`, `sources`, `file`, `draft`)
-- Create: `starter/deck/notes.md`, `starter/decks/purdue-me/notes.md`, `starter/decks/lpii/notes.md`
+- Create: `starter/deck/notes.md` (personal templates under the git-ignored `starter/decks/` may carry their own)
 - Modify if they list starter files: `scripts/package_clean.py`, `test_deck_starter.py`, `test_deck_templates.py`
 - Test: `test_deck_projects.py`
 
@@ -144,7 +144,7 @@ def test_deck_without_notes_file_still_reports_status(self):
 - [ ] **Step 2: Run** `python3 -m unittest test_deck_projects -v`. Expected: the new tests fail.
 - [ ] **Step 3: Implement.** `source_problem` accepts `NOTES_FILE` only when `kind == 'deck'`; every caller passes `self.kind`. `discover` appends `NOTES_FILE` last for a deck with label `NOTES_LABEL`, without the exists check or a warning. `sources()` leaves `NOTES_FILE` out. `file()` returns `NOTES_TEMPLATE` when the deck's `notes.md` is missing. `draft` raises `ValueError('notes.md is not a compile source.')` when `files` names it.
 - [ ] **Step 4: Check every other reader of the file list.** Run `grep -n "\.files\b\|file_list()\|sources()" *.py` and, for each use reachable from a deck project (objectives, version snapshots, forward and inverse SyncTeX, export, connector, `folio_mcp.py`), confirm it tolerates a listed `.md` that may not exist; fix by filtering `NOTES_FILE` where it does not. Add a test for each fix.
-- [ ] **Step 5: Add the starter files.** Each `notes.md` is `NOTES_TEMPLATE` with its example section replaced by one keyed to the first titled frame of that starter's `main.tex`. Update any starter file lists the tests or `scripts/package_clean.py` hold.
+- [ ] **Step 5: Add the starter file.** The starter deck's `notes.md` is `NOTES_TEMPLATE` with its example section replaced by one keyed to the first titled frame of its `main.tex`; a personal template under `starter/decks/` may carry its own the same way. Update any starter file lists the tests or `scripts/package_clean.py` hold.
 - [ ] **Step 6: Run** `python3 -m unittest test_deck_projects test_deck_starter test_deck_templates test_deck_builds test_deck_draft_script -v`. Expected: all pass.
 - [ ] **Step 7: Commit** `Present mode: notes.md as a deck-only editable file kept out of compiles`.
 

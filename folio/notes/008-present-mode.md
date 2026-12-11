@@ -187,7 +187,8 @@ Open with the failure case.
   returns a short template and the first save creates it; it is left out of
   what the compile and the draft endpoint receive. No other `.md` name is
   accepted, and none at all in a paper project.
-- The starter deck and both templates ship a `notes.md` with one worked section.
+- The starter deck ships a `notes.md` with one worked section; personal templates
+  under `starter/decks/` may carry their own.
 - `AGENTS.md`, the README and the `folio-latex` skill describe the file and the
   matching rule so an agent can write notes.
 
