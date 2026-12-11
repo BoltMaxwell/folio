@@ -190,7 +190,7 @@ button,a,select { touch-action:manipulation; } button { cursor:pointer; } button
 .present-text ul { list-style:disc; }
 .present-text ol { list-style:decimal; }
 .present-empty { margin:0; color:var(--muted); }
-html:has(.present-slides),html:has(.present-slides) body { background:#000; }
+html[data-present],html[data-present] body,html:has(.present-slides),html:has(.present-slides) body { background:#000; color-scheme:dark; }
 .present-slides { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; overflow:hidden; background:#000; container-type:size; user-select:none; }
 .present-slides.present-idle,.present-slides.present-idle * { cursor:none; }
 .present-slide { position:relative; background:#000; }

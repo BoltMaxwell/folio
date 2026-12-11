@@ -3,7 +3,7 @@
 // pinned to the build presenting started with, driving the slides window (present-slides.tsx) over a BroadcastChannel.
 import { api, currentProject } from '@/lib/paper-project';
 
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { type DeckBuild, frameOfPage } from '@/lib/deck';
 import { matchNotes, parseNotes, plainTitle, renderNotes, type NoteMatch } from '@/lib/notes';
@@ -42,6 +42,7 @@ export function PresentNotes({ build, startPage, stale, slides, onEnd }: { build
   const handle = useRef(slides);
   const channel = useRef<BroadcastChannel | null>(null);
   const root = useRef<HTMLDivElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
   const loading = useRef(0);
 
   const mapped = !!build.mapped && build.frames.length > 0;
@@ -50,6 +51,7 @@ export function PresentNotes({ build, startPage, stale, slides, onEnd }: { build
   const frame = mapped ? frames[frameIndex] : null;
   const slideCount = mapped ? frames.length : pageCount;
   const body = mapped && notes ? notes.byFrame[frameIndex] : null;
+  const html = useMemo(() => body ? renderNotes(body) : '', [body]);
   const next = mapped ? (frameIndex + 1 < frames.length ? plainTitle(frames[frameIndex + 1].title) || `slide ${frameIndex + 2}` : null)
     : page < pageCount ? `page ${page + 1}` : null;
 
@@ -115,6 +117,9 @@ export function PresentNotes({ build, startPage, stale, slides, onEnd }: { build
     return () => { window.removeEventListener('keydown', key, true); clearInterval(tick); };
   }, []);
 
+  // Each slide's notes start at the top.
+  useEffect(() => { if (scroller.current) scroller.current.scrollTop = 0; }, [frameIndex]);
+
   function reopen() {
     const opened = openSlides(build, page);
     handle.current = opened;
@@ -145,8 +150,8 @@ export function PresentNotes({ build, startPage, stale, slides, onEnd }: { build
     {stale && <p className="present-warning">Slides are from the last compile; newer edits are not shown.</p>}
     {notesError && <p className="present-warning">Notes could not be loaded: {notesError}</p>}
     {unmatched.length > 0 && <p className="present-warning present-unmatched" title={unmatched.join('\n')}>{unmatched.length} {unmatched.length === 1 ? 'note section matches' : 'note sections match'} no slide: {unmatched.join(', ')}</p>}
-    <div className="present-body" style={{ fontSize: `${size}px` }}>
-      {body ? <div className="present-text" dangerouslySetInnerHTML={{ __html: renderNotes(body) }} /> : mapped && notes ? <p className="present-empty">No notes for this slide</p> : null}
+    <div className="present-body" ref={scroller} style={{ fontSize: `${size}px` }}>
+      {body ? <div className="present-text" dangerouslySetInnerHTML={{ __html: html }} /> : mapped && notes ? <p className="present-empty">No notes for this slide</p> : null}
     </div>
     <div className="present-bar present-bar-bottom">
       <span className="present-title present-next">{next === null ? 'Last slide' : `Next: ${next}`}</span>

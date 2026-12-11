@@ -202,11 +202,14 @@ export function DeckStudio() {
   function step(delta: 1 | -1) {
     if (pageCount) setPage(stepPage(frames, shownPage, delta, pageCount));
   }
-  // While presenting, the notes view owns the keyboard; neither handler acts.
+  // While presenting, the notes view owns the keyboard; neither handler acts, and save and compile are swallowed so the
+  // browser's own Save Page never opens.
   const keyboard = useEffectEvent((event: KeyboardEvent) => {
-    if (presenting) return;
-    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') { event.preventDefault(); event.stopPropagation(); void save(); }
-    if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') { event.preventDefault(); event.stopPropagation(); void compile(); }
+    const saveKey = (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's';
+    const compileKey = (event.metaKey || event.ctrlKey) && event.key === 'Enter';
+    if (presenting) { if (saveKey || compileKey) { event.preventDefault(); event.stopPropagation(); } return; }
+    if (saveKey) { event.preventDefault(); event.stopPropagation(); void save(); }
+    if (compileKey) { event.preventDefault(); event.stopPropagation(); void compile(); }
   });
   // Arrow keys walk the slides only when focus is outside the editor, form fields, dialogs and the splitter.
   const arrows = useEffectEvent((event: KeyboardEvent) => {
@@ -300,7 +303,7 @@ export function DeckStudio() {
   }, [dropped]);
   // The slides window opens here, inside the click, so popup blockers allow it and a dev double-mount cannot open two.
   function present() {
-    if (!build) return;
+    if (!build || !pageCount) return;
     const slides = openSlides(build, shownPage);
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     setPresenting({ build, page: shownPage, slides });
@@ -318,7 +321,7 @@ export function DeckStudio() {
   const editedSince = (compiled: DeckBuild | null) => saveStatus !== 'Saved' || compiled?.revision !== status?.projectRevision;
   const dirty = editedSince(build);
   const downloadLabel = !build ? 'Download PDF (compile first)' : dirty ? 'Download PDF (last compile, older than your edits)' : 'Download PDF';
-  const presentLabel = build ? 'Present' : 'Present (compile first)';
+  const presentLabel = pageCount ? 'Present' : 'Present (compile first)';
   const compileStatus = status?.building ? 'Compiling saved source' : dirty ? 'Changes not yet compiled' : 'Slides are up to date';
   return <><main className={`latex-studio deck-studio ${dragging ? 'deck-dragging' : ''}`} inert={!!presenting}
     onDragOver={event => { if (event.dataTransfer.types.includes('Files')) { event.preventDefault(); setDragging(true); } }}
@@ -326,7 +329,7 @@ export function DeckStudio() {
     // Capture phase, so a file drop never reaches CodeMirror, which would paste any text-like file (an EPS, a .txt) into
     // the source. A drag without files (moving text inside the editor) passes through untouched.
     onDropCapture={event => { if (event.dataTransfer.types.includes('Files')) { event.stopPropagation(); void drop(event); } }}>
-    <header className="studio-header"><div className="wordmark"><span className="logo"><Braces /></span><span>Folio <span className="product">/ Deck</span></span></div><PaperSwitcher onSave={save} path={source.path} onReload={()=>openFile(state.current.path)} /><div className="header-actions"><Button variant="ghost" size="icon" className="theme-button" aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} onClick={toggleTheme}>{dark ? <Sun /> : <Moon />}</Button>{build ? <Button variant="ghost" size="icon" className="theme-button" aria-label={downloadLabel} title={downloadLabel} nativeButton={false} render={<a href={projectUrl(`/latex-api/build/${build.id}/manuscript.pdf?download=1`)} download />}><Download /></Button> : <Button variant="ghost" size="icon" className="theme-button" aria-label={downloadLabel} title={downloadLabel} disabled><Download /></Button>}<Button variant="ghost" size="icon" className="theme-button" aria-label={presentLabel} title={presentLabel} onClick={present} disabled={!build}><Presentation /></Button><Button className="compile-button" onClick={compile} disabled={!loaded || status?.building || !!recovery}><RefreshCw className={status?.building ? 'spinning' : ''} />{status?.building ? 'Compiling' : 'Recompile'}<kbd>⌘ ↵</kbd></Button></div></header>
+    <header className="studio-header"><div className="wordmark"><span className="logo"><Braces /></span><span>Folio <span className="product">/ Deck</span></span></div><PaperSwitcher onSave={save} path={source.path} onReload={()=>openFile(state.current.path)} /><div className="header-actions"><Button variant="ghost" size="icon" className="theme-button" aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} onClick={toggleTheme}>{dark ? <Sun /> : <Moon />}</Button>{build ? <Button variant="ghost" size="icon" className="theme-button" aria-label={downloadLabel} title={downloadLabel} nativeButton={false} render={<a href={projectUrl(`/latex-api/build/${build.id}/manuscript.pdf?download=1`)} download />}><Download /></Button> : <Button variant="ghost" size="icon" className="theme-button" aria-label={downloadLabel} title={downloadLabel} disabled><Download /></Button>}<Button variant="ghost" size="icon" className="theme-button" aria-label={presentLabel} title={presentLabel} onClick={present} disabled={!pageCount}><Presentation /></Button><Button className="compile-button" onClick={compile} disabled={!loaded || status?.building || !!recovery}><RefreshCw className={status?.building ? 'spinning' : ''} />{status?.building ? 'Compiling' : 'Recompile'}<kbd>⌘ ↵</kbd></Button></div></header>
     <nav className="mobile-tabs" aria-label="Workspace pane"><button onClick={() => setMobile('pdf')} aria-pressed={mobile === 'pdf'}><Presentation />Slides</button><button onClick={() => setMobile('source')} aria-pressed={mobile === 'source'}><FileCode2 />Source</button></nav>
     <div className="studio-workbench">
     <div className="latex-workspace" ref={workspace} data-mobile={mobile} style={{ '--split': `${split}%` } as React.CSSProperties}>
