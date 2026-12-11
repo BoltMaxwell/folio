@@ -7,6 +7,8 @@ import threading
 import time
 import uuid
 
+NOTES_FILE = 'notes.md'  # latex_server.NOTES_FILE; not imported, since latex_server imports this module lazily.
+
 
 def version(text):
     return hashlib.sha256(text.encode()).hexdigest()
@@ -48,8 +50,8 @@ class Connector:
             return self.status()
 
     def publish_editor(self, data):
-        self.workspace.path(data['path'])
-        if data['path'] not in self.workspace.sources():
+        self.workspace.path(data['path'])  # Raises unless the path is in the workspace's file list.
+        if data['path'] == NOTES_FILE:
             return {'ok': True}  # Speaker notes are not a manuscript source for the connector.
         document, selection = data['document'], data['selection']
         if not isinstance(document, str) or len(document) > 1_000_000 or not isinstance(selection, str):

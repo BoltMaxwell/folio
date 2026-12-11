@@ -42,3 +42,13 @@ test('renderNotes escapes HTML and renders the subset', () => {
   assert.ok(html.includes('&lt;img'));
   assert.match(html, /<ul>[\s\S]*<strong>bold<\/strong>[\s\S]*<em>it<\/em>[\s\S]*katex[\s\S]*<\/ul>/);
 });
+test('plainTitle turns a TeX line break and a tie into spaces', () => {
+  assert.equal(plainTitle('A \\\\ B~C'), 'A B C');
+});
+test('renderNotes escapes HTML inside math', () => {
+  for (const src of ['$<img src=x onerror=alert(1)>$', '$\\href{javascript:alert(1)}{x}$']) {
+    const html = renderNotes(src);
+    assert.ok(!html.includes('<img'), src);
+    assert.ok(!html.includes('href="javascript:'), src);
+  }
+});

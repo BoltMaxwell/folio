@@ -8,7 +8,7 @@ from pathlib import PurePosixPath
 NAV_FRAME = re.compile(r'\\beamer@framepages\s*\{(\d+)\}\s*\{(\d+)\}')
 BEGIN_FRAME = re.compile(r'\\begin\{frame\}')
 FRAME_OR_INPUT = re.compile(r'\\begin\{frame\}|\\(?:input|include)\s*\{([^{}]*)\}')
-OVERLAY_OPTIONS = re.compile(r'[ \t]*(?:<[^>]*>)?[ \t]*(?:\[[^\]]*\])?[ \t]*\{')
+OVERLAY_OPTIONS = re.compile(r'[ \t]*(?:<[^>]*>)?(?:[ \t]*\[[^\]]*\])*[ \t]*\{')
 FRAMETITLE = re.compile(r'\\frametitle\s*(?:<[^>]*>)?\s*(?:\[[^\]]*\])?\s*\{')
 LOG_EVENT = re.compile(r'(Overfull \\vbox|Package foliodeck Warning: placed box leaves the slide)|\[(\d+)(?![\d\w])')
 WRAP = 79  # TeX breaks log lines at 79 characters
@@ -50,7 +50,8 @@ def _group(text, start):
 def frame_label(text, start):
     """The `label` option of the frame whose `\\begin{frame}` ends at `start`, or ''.
 
-    Reads `[...]` after optional spaces and an overlay `<...>`; options split on commas outside braces."""
+    Reads each `[...]` group after optional spaces and an overlay `<...>` (a default overlay `[<+->]` is a group of
+    its own); options split on commas outside braces."""
     i, n = start, len(text)
     while i < n and text[i].isspace():
         i += 1
@@ -59,34 +60,36 @@ def frame_label(text, start):
         if close < 0:
             return ''
         i = close + 1
+    while True:
         while i < n and text[i].isspace():
             i += 1
-    if i >= n or text[i] != '[':
-        return ''
-    depth, items, cur = 0, [], []
-    for ch in text[i + 1:]:
-        if depth == 0 and ch == ']':
-            break
-        if ch == '{':
-            depth += 1
-        elif ch == '}':
-            depth -= 1
-        if ch == ',' and depth == 0:
-            items.append(''.join(cur))
-            cur = []
+        if i >= n or text[i] != '[':
+            return ''
+        depth, items, cur = 0, [], []
+        for j in range(i + 1, n):
+            ch = text[j]
+            if depth == 0 and ch == ']':
+                break
+            if ch == '{':
+                depth += 1
+            elif ch == '}':
+                depth -= 1
+            if ch == ',' and depth == 0:
+                items.append(''.join(cur))
+                cur = []
+            else:
+                cur.append(ch)
         else:
-            cur.append(ch)
-    else:
-        return ''
-    items.append(''.join(cur))
-    for item in items:
-        key, eq, value = item.partition('=')
-        if eq and key.strip() == 'label':
-            value = value.strip()
-            if len(value) >= 2 and value[0] == '{' and value[-1] == '}':
-                value = value[1:-1].strip()
-            return value
-    return ''
+            return ''
+        items.append(''.join(cur))
+        for item in items:
+            key, eq, value = item.partition('=')
+            if eq and key.strip() == 'label':
+                value = value.strip()
+                if len(value) >= 2 and value[0] == '{' and value[-1] == '}':
+                    value = value[1:-1].strip()
+                return value
+        i = j + 1
 
 
 def _file_frames(name, text):

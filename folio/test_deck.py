@@ -57,6 +57,7 @@ class DeckTests(unittest.TestCase):
             r'\begin{frame}{T}': '',
             r'\begin{frame}[plain]{T}': '',
             r'\begin{frame}' + '\n' + r'\frametitle{T}[label=no]': '',
+            r'\begin{frame}[<+->][label=x]{T}': 'x',
         }
         for source, want in cases.items():
             self.assertEqual(frame_label(source, len(r'\begin{frame}')), want, source)
@@ -65,6 +66,10 @@ class DeckTests(unittest.TestCase):
         text = '\\begin{frame}[label=intro]\n\\frametitle{Hello}\n\\end{frame}\n% \\begin{frame}[label=no]\n'
         frames = frame_sources({'main.tex': text}, ['main.tex'])
         self.assertEqual([(f['label'], f['title']) for f in frames], [('intro', 'Hello')])
+
+    def test_frame_sources_read_title_after_two_option_groups(self):
+        frames = frame_sources({'main.tex': '\\begin{frame}[<+->][label=x]{T}\n\\end{frame}\n'}, ['main.tex'])
+        self.assertEqual([(f['label'], f['title']) for f in frames], [('x', 'T')])
 
     def test_frame_table_fallback_has_empty_labels(self):
         table = frame_table('', '', {'main.tex': ''}, ['main.tex'], 2)

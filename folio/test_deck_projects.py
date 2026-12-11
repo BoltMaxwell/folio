@@ -10,6 +10,7 @@ from unittest.mock import patch
 import latex_server
 import paper_projects
 from assistant_store import Assistant
+import connector_store
 from connector_store import Connector
 from folio_config import DEFAULT_EDITABLE as EDITABLE
 from latex_server import LocalHTTPServer, Workspace
@@ -122,6 +123,7 @@ class DeckProjectTests(unittest.TestCase):
         context = connector.invoke('folio_context', {})
         self.assertEqual(list(context['sources']), ['main.tex'])
         self.assertIsNone(context['activeEditor'])
+        self.assertEqual(connector_store.NOTES_FILE, latex_server.NOTES_FILE)
 
     def test_paper_create_still_copies_manuscript_starter(self):
         with patch.object(Workspace, 'compile'):

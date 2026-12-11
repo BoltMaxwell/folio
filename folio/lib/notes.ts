@@ -6,9 +6,11 @@ import type {Frame} from './deck.ts';
 export type NoteSection = {key: string; body: string};
 export type NoteMatch = {byFrame: (string | null)[]; unmatched: string[]};
 
-/** Display text of a TeX title: command names, braces and `$` removed, whitespace collapsed. */
+/** Display text of a TeX title: `\\` and `~` as spaces, command names, braces and `$` removed, whitespace collapsed. */
 export function plainTitle(tex: string): string {
   return (tex ?? '')
+    .replace(/\\\\/g, ' ')
+    .replace(/(?<!\\)~/g, ' ')
     .replace(/\\([^A-Za-z])/g, '$1')
     .replace(/\\[A-Za-z]+\*?/g, '')
     .replace(/[{}$]/g, '')
