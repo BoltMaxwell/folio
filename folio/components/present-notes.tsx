@@ -26,7 +26,8 @@ function readSize(): number {
 }
 const two = (n: number) => String(n).padStart(2, '0');
 function duration(ms: number): string {
-  const s = Math.floor(ms / 1000);
+  // `now` ticks once a second, so just after a start or reset it is behind the start time: show zero, not -1:-1:-1.
+  const s = Math.max(0, Math.floor(ms / 1000));
   return `${two(Math.floor(s / 3600))}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`;
 }
 
