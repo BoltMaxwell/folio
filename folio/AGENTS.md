@@ -59,8 +59,22 @@ one compile. For decks that compile after an agent save is expected; for papers
 the rule above is unchanged. A draft never writes the project, `latest` or the
 building flag the author's screen watches; keep it that way.
 
+Speaker notes are `notes.md` at the root of a deck's manuscript folder, the only
+`.md` file Folio edits and only in decks. Read and save it like any source
+(`scripts/deck_draft.py <id> --read notes.md`, then `POST /file` with the
+version); it is listed even before it exists, the first save creates it, and it
+never enters a compile or changes the project revision. The draft endpoint and
+`deck_draft.py --file notes.md=...` refuse it. One `## key` heading per slide;
+the key matches a frame's Beamer label (`\begin{frame}[label=results]`) first,
+then its title as plain text (case, commands, braces and `$` ignored); repeated
+titles take sections in order; a frame without a title needs a label. A section
+that matches nothing is shown as a warning in the notes view, so check keys
+against the frame titles and labels after editing either file.
+
 Test deck changes on temporary decks (`POST /latex-api/projects` with
-`"kind": "deck"`) on unused ports, never on the author's decks.
+`"kind": "deck"`) on unused ports, never on the author's decks. Present mode has
+a headless run-through, `scripts/check_present.mjs` (see `VERIFICATION.md`),
+which starts and removes its own temporary instance.
 
 Deck templates live in `starter/decks/<id>/` (`template.json` with a `name`,
 `main.tex`, and the look's own files); `deck_templates()` in

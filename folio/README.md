@@ -89,8 +89,65 @@ A frame with reveals shows `step 2 / 3` beside the slide counter; the arrow keys
 and the arrows beside it walk through the clicks. A number on a thumbnail is the
 frame's click count, and **!** means its content runs off the slide. Dropping an
 image on the deck screen stores it in the deck's `figures/` folder; write the
-`\includegraphics{figures/name.png}` yourself. To present, download the PDF and
-show it full screen in any PDF viewer: each click is the next page.
+`\includegraphics{figures/name.png}` yourself. To present elsewhere, download
+the PDF and show it full screen in any PDF viewer: each click is the next page.
+
+### Presenting
+
+**Present** (the screen icon beside Download; compile first) opens the slides in
+a window of their own, on the slide shown in the slide pane, and turns the deck
+tab into the speaker-notes view. Drag the slides window to the projector and
+press **F** there to make it full screen; a projector-only talk works the same
+with just that window. The slides window shows the compiled pages on black and
+nothing else, so a reveal plays one click at a time exactly as in the PDF.
+Presenting keeps the build it started with: edits and compiles made meanwhile
+show after **End** and a new **Present**, and the notes view says when the
+editor is newer than the slides.
+
+Keys work in either window: **→**, **↓**, **Space** and **Page Down** (what a
+clicker sends) advance, and so does a click on the slide in the slides window;
+**←**, **↑** and **Page Up** go back; the **Home** and **End** keys go to the
+first and last page; **F** toggles full screen in the slides window. The notes
+view shows the slide number, title, step, the clock and the elapsed time (it
+starts on the first move; click it to reset), then the notes in large type, the
+next slide's title, **A-** / **A+** for the text size and the **End** button,
+which closes the slides window and returns to the deck screen. If the slides window is closed or the browser blocks it, the
+notes view offers **Reopen slides**.
+
+Speaker notes live in `notes.md` in the deck, shown in the editor's file menu as
+**Speaker notes**. It is saved and versioned like the other files but never
+compiled. The plain starter ships one with an example section; in a deck
+without the file, the first save creates it. One `##` heading per slide, and
+the text under it is that slide's notes; anything above the first heading is
+ignored:
+
+```markdown
+Reminders to myself go here.
+
+## Result
+Pause after the evidence appears.
+
+- Error bars are one standard deviation over five seeds.
+
+## results-table
+Do not read the table out.
+```
+
+A heading matches a frame by its Beamer label first, then by its title. The
+title is compared as plain text, ignoring case, commands, braces and `$`, so
+`## Why L^2 fails` matches `\begin{frame}{Why $L^2$ \emph{fails}}`. A label is
+written in the frame's options, `\begin{frame}[label=results-table]{Results}`;
+add one when a title is missing, repeated or likely to change. A slide with no
+title (the title page, a plain frame) can only get notes through a label. When
+several frames share a title, the first section with that heading goes to the
+first of them, the second to the second, and so on. A section that matches no
+slide is named in a warning line in the notes view, never attached elsewhere.
+
+Notes are light Markdown: paragraphs, `-` and `1.` lists, `**bold**` and
+`*italic*`, and inline math as `$...$`. A line with two `$` signs is always
+read as math and there is no escape, so write amounts as "5 dollars". The notes
+view rereads `notes.md` whenever it regains focus, so notes edited in another
+tab show on the next return.
 
 ### Deck templates
 
@@ -98,7 +155,8 @@ With **Deck (slides)** chosen, the New dialog offers a **Template** list: the
 plain starter, then every folder in `starter/decks/`. A template is a folder
 holding `template.json` (`{"name": "Shown name"}`), a `main.tex` of example
 slides, and whatever that look needs beside it (a `.sty` file, logo images, a
-copy of `foliodeck.sty`). Its folder name (lowercase letters, digits, hyphens)
+copy of `foliodeck.sty`), optionally with a `notes.md` of example speaker
+notes. Its folder name (lowercase letters, digits, hyphens)
 is its id. A new deck gets a copy of the folder, so later changes to a
 template do not touch existing decks. Templates are personal: they tend to
 carry an institution's logo, so `starter/decks/` is git-ignored and is not

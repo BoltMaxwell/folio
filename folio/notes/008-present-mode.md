@@ -1,6 +1,6 @@
 # 008 Present mode and speaker notes
 
-Design, 2026-12-10. Status: awaiting the user's approval. Checked once against the code by a reviewer; the points it raised are settled below as the assistant's calls.
+Design, 2026-12-10. Status: built 2026-12-10 on branch `present-mode` from the plan in [009](009-present-mode-plan.md), and run through headless with `scripts/check_present.mjs`. Checked once against the code by a reviewer; the points it raised are settled below as the assistant's calls. Since this was written, the deck templates left the repository (`starter/decks/` is personal and git-ignored), so only the plain starter ships a `notes.md`.
 
 This reverses one non-goal of [006 Deck mode](006-deck-mode.md): "A presenter
 view, speaker-notes UI, or in-app full-screen presenting. The author presents

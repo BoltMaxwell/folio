@@ -40,3 +40,10 @@ The optional `scripts/check_portable.mjs` uses a separately installed Playwright
 package and Google Chrome. Point `FOLIO_TEST_URL` at a disposable neutral instance
 and `FOLIO_PLAYWRIGHT_PACKAGE` at Playwright's absolute `package.json` path. It
 creates a test paper, so never point it at a working installation.
+
+`scripts/check_present.mjs` is the present-mode run-through (notes 008). It
+needs the same `FOLIO_PLAYWRIGHT_PACKAGE`, a current `npm run build` and the
+primed TeX cache, but no instance: it starts its own API on a temporary
+workspace and `vinext start` on free loopback ports, creates a temporary deck
+from the starter, drives both windows in headless Chromium, then stops the
+servers and deletes the temporary data.

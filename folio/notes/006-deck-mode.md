@@ -45,6 +45,7 @@ Beamer is the engine, not the interface.
 - Dragging elements in the preview. Placement is the agent's job.
 - A presenter view, speaker-notes UI, or in-app full-screen presenting. The
   author presents the downloaded PDF.
+  Reversed by [008 Present mode and speaker notes](008-present-mode.md).
 - `.pptx` export. Decks that must be PowerPoint use the python-pptx route
   (`building-pptx-decks` skill, `latex_omml.py`).
 - Review, Refine, Line edits and Objectives for decks. They are hidden.
