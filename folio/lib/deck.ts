@@ -2,7 +2,7 @@
 // No React/DOM imports; the type-only import below is erased by node's type stripping.
 import type {Build} from '../components/latex-pdf';
 
-export type Frame = {first: number; last: number; file: string | null; line: number | null; title: string};
+export type Frame = {first: number; last: number; file: string | null; line: number | null; title: string; label: string};
 export type DeckBuild = Build & {frames: Frame[]; overflow: number[]; mapped: boolean};
 
 // Mirrors deck._uncomment: the line up to its first unescaped `%`.

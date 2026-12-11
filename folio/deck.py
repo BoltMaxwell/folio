@@ -47,8 +47,50 @@ def _group(text, start):
     return None
 
 
+def frame_label(text, start):
+    """The `label` option of the frame whose `\\begin{frame}` ends at `start`, or ''.
+
+    Reads `[...]` after optional spaces and an overlay `<...>`; options split on commas outside braces."""
+    i, n = start, len(text)
+    while i < n and text[i].isspace():
+        i += 1
+    if i < n and text[i] == '<':
+        close = text.find('>', i)
+        if close < 0:
+            return ''
+        i = close + 1
+        while i < n and text[i].isspace():
+            i += 1
+    if i >= n or text[i] != '[':
+        return ''
+    depth, items, cur = 0, [], []
+    for ch in text[i + 1:]:
+        if depth == 0 and ch == ']':
+            break
+        if ch == '{':
+            depth += 1
+        elif ch == '}':
+            depth -= 1
+        if ch == ',' and depth == 0:
+            items.append(''.join(cur))
+            cur = []
+        else:
+            cur.append(ch)
+    else:
+        return ''
+    items.append(''.join(cur))
+    for item in items:
+        key, eq, value = item.partition('=')
+        if eq and key.strip() == 'label':
+            value = value.strip()
+            if len(value) >= 2 and value[0] == '{' and value[-1] == '}':
+                value = value[1:-1].strip()
+            return value
+    return ''
+
+
 def _file_frames(name, text):
-    """{'file', 'line', 'title'} for each `\\begin{frame}` in one file's uncommented `text`, in order."""
+    """{'file', 'line', 'title', 'label'} for each `\\begin{frame}` in one file's uncommented `text`, in order."""
     out = []
     starts = [m for m in BEGIN_FRAME.finditer(text)]
     for k, m in enumerate(starts):
@@ -61,12 +103,13 @@ def _file_frames(name, text):
             ft = FRAMETITLE.search(text, m.end(), end)
             if ft:
                 title = _group(text, ft.end() - 1) or ''
-        out.append({'file': name, 'line': text.count('\n', 0, m.start()) + 1, 'title': title})
+        out.append({'file': name, 'line': text.count('\n', 0, m.start()) + 1, 'title': title,
+                    'label': frame_label(text, m.end())})
     return out
 
 
 def frame_sources(sources, order):
-    """One {'file', 'line', 'title'} per `\\begin{frame}` outside comments, 1-based lines within each file.
+    """One {'file', 'line', 'title', 'label'} per `\\begin{frame}` outside comments, 1-based lines within each file.
 
     Frames are listed in typeset order: from `order[0]`, following `\\input`/`\\include` where they appear (each file
     once). Files in `order` the walk never reaches follow, in order; a reference to a file not in `sources` is skipped."""
@@ -132,7 +175,7 @@ def _tiles(pages, page_count):
 
 
 def frame_table(nav, log, sources, order, page_count):
-    """{'frames': [{first, last, file, line, title}], 'overflow': [frame index], 'mapped': bool}.
+    """{'frames': [{first, last, file, line, title, label}], 'overflow': [frame index], 'mapped': bool}.
 
     Falls back to one frame per page (mapped False) when the .nav and the sources disagree about the frames."""
     pages, found = frame_pages(nav), frame_sources(sources, order)
@@ -140,6 +183,6 @@ def frame_table(nav, log, sources, order, page_count):
     if mapped:
         frames = [{'first': a, 'last': b, **s} for (a, b), s in zip(pages, found)]
     else:
-        frames = [{'first': p, 'last': p, 'file': None, 'line': None, 'title': ''} for p in range(1, page_count + 1)]
+        frames = [{'first': p, 'last': p, 'file': None, 'line': None, 'title': '', 'label': ''} for p in range(1, page_count + 1)]
     overflow = sorted({i for p in overflow_pages(log) for i, f in enumerate(frames) if f['first'] <= p <= f['last']})
     return {'frames': frames, 'overflow': overflow, 'mapped': mapped}

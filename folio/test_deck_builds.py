@@ -107,8 +107,8 @@ class DeckBuildTests(unittest.TestCase):
         metadata = self.compiled(self.deck)
         self.assertTrue(metadata['mapped'])
         self.assertEqual(metadata['frames'], [
-            {'first': 1, 'last': 1, 'file': 'main.tex', 'line': 3, 'title': 'One'},
-            {'first': 2, 'last': 2, 'file': 'main.tex', 'line': 4, 'title': 'Two'}])
+            {'first': 1, 'last': 1, 'file': 'main.tex', 'line': 3, 'title': 'One', 'label': ''},
+            {'first': 2, 'last': 2, 'file': 'main.tex', 'line': 4, 'title': 'Two', 'label': ''}])
         self.assertEqual(metadata['overflow'], [1])
         self.assertNotIn('draft', metadata)
         self.assertFalse(self.fake.calls[-1]['grid'])

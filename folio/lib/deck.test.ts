@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {frameStarts, fileOffset, frameAtCursor, lineOfFrame, frameOfPage, stepPage} from './deck.ts';
 import type {Frame} from './deck.ts';
 
-const fr = (file: string | null, line: number | null, first: number, last = first): Frame => ({first, last, file, line, title: ''});
+const fr = (file: string | null, line: number | null, first: number, last = first): Frame => ({first, last, file, line, title: '', label: ''});
 // main.tex has frames 0,1 ; b.tex has frames 2,3
 const built = [fr('main.tex', 1, 1), fr('main.tex', 5, 2), fr('b.tex', 2, 3, 4), fr('b.tex', 6, 5)];
 const bText = 'x\n\\begin{frame}\na\n\\end{frame}\ny\n\\begin{frame}\nb\n\\end{frame}\n';

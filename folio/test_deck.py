@@ -1,6 +1,6 @@
 import unittest
 
-from deck import frame_pages, frame_sources, frame_table, overflow_pages
+from deck import frame_label, frame_pages, frame_sources, frame_table, overflow_pages
 
 # Real output of: tectonic --only-cached --untrusted --synctex --keep-logs --keep-intermediates --reruns 2
 # on three frames (three steps, an overflowing frame, a plain frame).
@@ -47,6 +47,29 @@ MAIN = '\\begin{frame}{One} a \\pause b \\pause c \\end{frame}\n\\begin{frame}\n
 
 
 class DeckTests(unittest.TestCase):
+    def test_frame_label_forms(self):
+        cases = {
+            r'\begin{frame}[label=results]': 'results',
+            r'\begin{frame}[plain,label=x]{T}': 'x',
+            r'\begin{frame}[label=x,fragile]{T}': 'x',
+            r'\begin{frame}<2->[label={a,b}]{T}': 'a,b',
+            r'\begin{frame}[ label = spaced ]{T}': 'spaced',
+            r'\begin{frame}{T}': '',
+            r'\begin{frame}[plain]{T}': '',
+            r'\begin{frame}' + '\n' + r'\frametitle{T}[label=no]': '',
+        }
+        for source, want in cases.items():
+            self.assertEqual(frame_label(source, len(r'\begin{frame}')), want, source)
+
+    def test_frame_sources_carry_label_and_title(self):
+        text = '\\begin{frame}[label=intro]\n\\frametitle{Hello}\n\\end{frame}\n% \\begin{frame}[label=no]\n'
+        frames = frame_sources({'main.tex': text}, ['main.tex'])
+        self.assertEqual([(f['label'], f['title']) for f in frames], [('intro', 'Hello')])
+
+    def test_frame_table_fallback_has_empty_labels(self):
+        table = frame_table('', '', {'main.tex': ''}, ['main.tex'], 2)
+        self.assertEqual([f['label'] for f in table['frames']], ['', ''])
+
     def test_frame_pages_reads_ranges(self):
         self.assertEqual(frame_pages(NAV), [(1, 3), (4, 4), (5, 5)])
         self.assertEqual(frame_pages(''), [])
@@ -63,7 +86,7 @@ class DeckTests(unittest.TestCase):
 
     def test_commented_frame_is_not_counted(self):
         src = '% \\begin{frame}{No}\nx % \\begin{frame}{No}\n\\% \\begin{frame}{Yes}\n'
-        self.assertEqual(frame_sources({'a.tex': src}, ['a.tex']), [{'file': 'a.tex', 'line': 3, 'title': 'Yes'}])
+        self.assertEqual(frame_sources({'a.tex': src}, ['a.tex']), [{'file': 'a.tex', 'line': 3, 'title': 'Yes', 'label': ''}])
 
     def test_frame_sources_follows_input_between_frames(self):
         sources = {
@@ -106,13 +129,13 @@ class DeckTests(unittest.TestCase):
         t = frame_table(NAV, LOG, sources, ['main.tex'], 5)
         self.assertTrue(t['mapped'])
         self.assertEqual(t['overflow'], [1])
-        self.assertEqual(t['frames'][0], {'first': 1, 'last': 3, 'file': 'main.tex', 'line': 1, 'title': 'One'})
+        self.assertEqual(t['frames'][0], {'first': 1, 'last': 3, 'file': 'main.tex', 'line': 1, 'title': 'One', 'label': ''})
 
     def test_frame_table_falls_back_on_count_mismatch(self):
         t = frame_table(NAV, LOG, {'main.tex': MAIN}, ['main.tex'], 5)
         self.assertFalse(t['mapped'])
         self.assertEqual(len(t['frames']), 5)
-        self.assertEqual(t['frames'][3], {'first': 4, 'last': 4, 'file': None, 'line': None, 'title': ''})
+        self.assertEqual(t['frames'][3], {'first': 4, 'last': 4, 'file': None, 'line': None, 'title': '', 'label': ''})
         self.assertEqual(t['overflow'], [3])
 
     def test_frame_table_falls_back_when_ranges_do_not_tile(self):
