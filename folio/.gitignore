@@ -22,4 +22,6 @@ vendor/synctex/synctex
 # Private user data in a personal installation
 workspace/
 papers/
+# Deck templates are personal: they tend to carry an institution's logo and brand
+starter/decks/
 .superpowers/

@@ -1,4 +1,4 @@
-# overleaf-alt: Folio
+# Folio
 
 This repo holds **Folio**, a local, single-user Overleaf-style LaTeX workspace
 unpacked from `folio-app.zip`. Source editor on the left, compiled PDF on the
@@ -137,7 +137,7 @@ into), and it has no compile tool, so the CLI helper above is the more
 complete route. To attach it anyway:
 
 ```sh
-claude mcp add folio -- /Users/boltm/dev/overleaf-alt/folio/.venv/bin/python /Users/boltm/dev/overleaf-alt/folio/folio_mcp.py
+claude mcp add folio -- /path/to/folio/folio/.venv/bin/python /path/to/folio/folio/folio_mcp.py
 ```
 
 ## Folio versus latexmk + Skim

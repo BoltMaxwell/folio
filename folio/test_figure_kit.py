@@ -9,7 +9,8 @@ from test_deck_starter import build, cache_miss, page_count
 
 ROOT = Path(__file__).resolve().parent
 PLAIN = ROOT / 'starter' / 'deck'
-LOOKS = [PLAIN, *sorted(p for p in (ROOT / 'starter' / 'decks').iterdir() if (p / 'main.tex').is_file())]
+DECKS = ROOT / 'starter' / 'decks'  # Personal templates, git-ignored; absent in a fresh clone.
+LOOKS = [PLAIN, *sorted(p for p in (DECKS.iterdir() if DECKS.is_dir() else []) if (p / 'main.tex').is_file())]
 GALLERY = ROOT / 'starter' / 'figure-gallery.tex'
 CATEGORY = ROOT / 'starter' / 'category-gallery.tex'
 CATEGORY_MACROS = ('wbox wouter wloop corolla polybox polyside polymap polyloop interface socket capsule '

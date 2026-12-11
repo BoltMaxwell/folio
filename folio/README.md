@@ -100,15 +100,10 @@ holding `template.json` (`{"name": "Shown name"}`), a `main.tex` of example
 slides, and whatever that look needs beside it (a `.sty` file, logo images, a
 copy of `foliodeck.sty`). Its folder name (lowercase letters, digits, hyphens)
 is its id. A new deck gets a copy of the folder, so later changes to a
-template do not touch existing decks. Templates are not included in the
-packaged Folio, since they tend to carry an institution's logo.
-
-`starter/decks/purdue-me` reproduces the Purdue Mechanical Engineering
-widescreen PowerPoint template: `purdueme.sty` documents its title slide,
-content slide, subhead and `\closing{...}` end slide. `starter/decks/lpii` is the same
-layout with the Lilly Purdue Innovation Institute logo (`lpii.sty`), taken
-from a labmate's deck that uses it. After adding a template,
-run `.venv/bin/python scripts/prime_tex_cache.py` once so its fonts and
+template do not touch existing decks. Templates are personal: they tend to
+carry an institution's logo, so `starter/decks/` is git-ignored and is not
+included in the packaged Folio. Add your own folders there. After adding a
+template, run `.venv/bin/python scripts/prime_tex_cache.py` once so its fonts and
 packages are cached.
 
 ### Figure kit
