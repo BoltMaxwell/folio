@@ -31,7 +31,9 @@ function duration(ms: number): string {
   return `${two(Math.floor(s / 3600))}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`;
 }
 
-export function PresentNotes({ build, startPage, stale, slides, onEnd }: { build: DeckBuild; startPage: number; stale: boolean; slides: Window | null; onEnd: (page: number) => void }) {
+// `saving` is the save of the editor's unsaved text started with presenting; the notes reload once it settles, so notes
+// typed just before Present are shown.
+export function PresentNotes({ build, startPage, stale, slides, saving, onEnd }: { build: DeckBuild; startPage: number; stale: boolean; slides: Window | null; saving: Promise<unknown> | null; onEnd: (page: number) => void }) {
   const pageCount = build.pages.length;
   const [page, setPage] = useState(Math.max(1, Math.min(pageCount, startPage)));
   const [notes, setNotes] = useState<NoteMatch | null>(null);
@@ -80,8 +82,9 @@ export function PresentNotes({ build, startPage, stale, slides, onEnd }: { build
     return () => { opened.close(); channel.current = null; };
   }, [build.id]);
 
-  // notes.md is read on start and whenever this window regains focus (the author may have edited it elsewhere). A deck
-  // without the file has no notes, so the served template's example heading is not reported as unmatched.
+  // notes.md is read on start, after the save started with presenting, and whenever this window regains focus (the
+  // author may have edited it elsewhere). A deck without the file has no notes, so the served template's example
+  // heading is not reported as unmatched.
   const load = useEffectEvent(async () => {
     if (!mapped) return;
     const token = ++loading.current;
@@ -93,10 +96,12 @@ export function PresentNotes({ build, startPage, stale, slides, onEnd }: { build
     } catch (err) { if (token === loading.current) setNotesError((err as Error).message); }
   });
   useEffect(() => {
+    let mounted = true;
     void load();
+    void saving?.finally(() => { if (mounted) void load(); });
     const focus = () => void load();
     window.addEventListener('focus', focus);
-    return () => window.removeEventListener('focus', focus);
+    return () => { mounted = false; window.removeEventListener('focus', focus); };
   }, []);
 
   // Keys reach this view first and go no further, so the deck screen underneath never sees them and Space never scrolls.

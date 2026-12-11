@@ -46,4 +46,5 @@ needs the same `FOLIO_PLAYWRIGHT_PACKAGE`, a current `npm run build` and the
 primed TeX cache, but no instance: it starts its own API on a temporary
 workspace and `vinext start` on free loopback ports, creates a temporary deck
 from the starter, drives both windows in headless Chromium, then stops the
-servers and deletes the temporary data.
+servers and deletes the temporary data, also when interrupted (Ctrl-C or
+SIGTERM).

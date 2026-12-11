@@ -12,13 +12,18 @@ import { channelName, presentAction, presentPage, type PresentMessage } from '@/
 const WIDTH = 2400;
 const IDLE_MS = 3000;
 const RETRIES = 3;
+// Set once the full-screen hint has been dismissed; per window, so it survives a reload of the slides window.
+const HINT_KEY = 'folio-present-hint-dismissed';
+function hintDismissed(): boolean {
+  try { return sessionStorage.getItem(HINT_KEY) === '1'; } catch { return false; }
+}
 
 export function PresentSlides() {
   const [build, setBuild] = useState<DeckBuild | null>(null);
   const [page, setPage] = useState(1);
   // The image on screen. It changes only once the next page's image has decoded, so a move never flashes.
   const [shown, setShown] = useState<{ src: string; page: number } | null>(null);
-  const [hint, setHint] = useState(true);
+  const [hint, setHint] = useState(() => !hintDismissed());
   const [idle, setIdle] = useState(false);
   const channel = useRef<BroadcastChannel | null>(null);
 
@@ -59,16 +64,21 @@ export function PresentSlides() {
     return () => { cancelled = true; clearTimeout(timer); };
   }, [build, page]);
 
+  // Any key or click dismisses the hint for good.
+  function dismissHint() {
+    setHint(false);
+    try { sessionStorage.setItem(HINT_KEY, '1'); } catch { /* The hint is hidden for this page load. */ }
+  }
   function move(next: number) {
     if (next === page) return;
     setPage(next);
     channel.current?.postMessage({ type: 'page', page: next } satisfies PresentMessage);
   }
   const keydown = useEffectEvent((event: KeyboardEvent) => {
+    dismissHint();
     const action = presentAction(event);
     if (!action) return;
     event.preventDefault();
-    setHint(false);
     if (action === 'fullscreen') {
       if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
       else void document.documentElement.requestFullscreen().catch(() => {});
@@ -83,7 +93,7 @@ export function PresentSlides() {
   }, []);
 
   const size = build && shown ? build.pages[shown.page - 1] || build.pages[0] : null;
-  return <div className={`present-slides ${idle ? 'present-idle' : ''}`} onClick={() => setHint(false)}>
+  return <div className={`present-slides ${idle ? 'present-idle' : ''}`} onClick={dismissHint}>
     {build && shown && size && <div className="present-slide" data-page={shown.page}
       style={{ aspectRatio: `${size.width} / ${size.height}`, width: `min(100cqw, 100cqh * ${size.width / size.height})` }}
       onClick={() => move(presentPage(page, 'next', build.pages.length))}>

@@ -60,7 +60,8 @@ export function DeckStudio() {
   const [recovery, setRecovery] = useState<Source | null>(null);
   const [syncBusy, setSyncBusy] = useState(false);
   // Present mode, pinned to the build and page captured at the click; `slides` is null when the popup was blocked.
-  const [presenting, setPresenting] = useState<{ build: DeckBuild; page: number; slides: Window | null } | null>(null);
+  // `saving` is the save of unsaved editor text started at the click, so the notes view can reload notes.md after it.
+  const [presenting, setPresenting] = useState<{ build: DeckBuild; page: number; slides: Window | null; saving: Promise<boolean> | null } | null>(null);
   const state = useRef({ path: 'main.tex', content: '', saved: '', version: '', loaded: false });
   const saving = useRef<Promise<boolean> | null>(null);
   const loading = useRef(0);
@@ -220,13 +221,17 @@ export function DeckStudio() {
     event.preventDefault();
     step(event.key === 'ArrowRight' ? 1 : -1);
   });
+  // Leaving asks first with unsaved text, or during a talk (the slides window keeps working; Present again reconnects).
+  const leave = useEffectEvent((event: BeforeUnloadEvent) => {
+    if (state.current.content !== state.current.saved || presenting) { event.preventDefault(); event.returnValue = ''; }
+  });
   useEffect(() => {
     const key = (event: KeyboardEvent) => keyboard(event);
     const walk = (event: KeyboardEvent) => arrows(event);
-    const leave = (event: BeforeUnloadEvent) => { if (state.current.content !== state.current.saved) { event.preventDefault(); event.returnValue = ''; } };
+    const unload = (event: BeforeUnloadEvent) => leave(event);
     // Capture our compile shortcut before CodeMirror's default insert-blank-line binding.
-    window.addEventListener('keydown', key, true); window.addEventListener('keydown', walk); window.addEventListener('beforeunload', leave);
-    return () => { window.removeEventListener('keydown', key, true); window.removeEventListener('keydown', walk); window.removeEventListener('beforeunload', leave); };
+    window.addEventListener('keydown', key, true); window.addEventListener('keydown', walk); window.addEventListener('beforeunload', unload);
+    return () => { window.removeEventListener('keydown', key, true); window.removeEventListener('keydown', walk); window.removeEventListener('beforeunload', unload); };
   }, []);
   async function fromSlide(number: number, x: number, y: number) {
     if (!status?.latest) { setNotice('The compiled slides are not connected yet. Use Reconnect, then click the slide again.'); return; }
@@ -301,12 +306,14 @@ export function DeckStudio() {
     const timer = setTimeout(() => setDropped(''), 8000);
     return () => clearTimeout(timer);
   }, [dropped]);
-  // The slides window opens here, inside the click, so popup blockers allow it and a dev double-mount cannot open two.
+  // The slides window opens here, first, inside the click, so popup blockers allow it and a dev double-mount cannot open
+  // two. Unsaved text is saved next, so notes typed within the autosave delay reach the notes view.
   function present() {
     if (!build || !pageCount) return;
     const slides = openSlides(build, shownPage);
+    const saving = state.current.content !== state.current.saved ? save() : null;
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-    setPresenting({ build, page: shownPage, slides });
+    setPresenting({ build, page: shownPage, slides, saving });
   }
   function toggleTheme() {
     setDark(!dark);
@@ -373,7 +380,7 @@ export function DeckStudio() {
     </div>
   </main>
   {presenting && <PresentNotes build={presenting.build} startPage={presenting.page} slides={presenting.slides}
-    stale={editedSince(presenting.build)}
+    stale={editedSince(presenting.build)} saving={presenting.saving}
     onEnd={endPage => { setPresenting(null); setPage(endPage); }} />}
   </>;
 }

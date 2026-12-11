@@ -65,6 +65,32 @@ async function check(name, run) {
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'folio-present-'));
 const children = [];
 let browser;
+let stopping;
+// Stop both servers (spawned detached, so each is signalled as a process group), close the browser and delete the
+// temporary data. Runs once, from `finally` or from a SIGINT/SIGTERM handler, whichever comes first.
+const signalServers = signal => {
+  for (const child of children) {
+    try { process.kill(-child.pid, signal); } catch { /* already gone */ }
+  }
+};
+function teardown() {
+  stopping ??= (async () => {
+    signalServers('SIGTERM');
+    await Promise.race([browser?.close().catch(() => {}), new Promise(r => setTimeout(r, 5000))]);
+    await new Promise(r => setTimeout(r, 1000));
+    signalServers('SIGKILL');
+    fs.rmSync(temp, {recursive: true, force: true});
+  })();
+  return stopping;
+}
+// Last resort if the process dies before `teardown` finishes (an uncaught error): the synchronous part of it.
+process.on('exit', () => { signalServers('SIGKILL'); fs.rmSync(temp, {recursive: true, force: true}); });
+for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143]]) {
+  process.on(signal, () => {
+    console.log(`${signal}: stopping the temporary servers and deleting the temporary data.`);
+    teardown().finally(() => process.exit(code));
+  });
+}
 try {
   const [apiPort, frontPort] = [await freePort(), await freePort()];
   const env = {...process.env, FOLIO_API_PORT: String(apiPort), FOLIO_FRONTEND_PORT: String(frontPort),
@@ -86,13 +112,16 @@ try {
   assert.equal(made.kind, 'deck', JSON.stringify(made));
   const id = made.id;
 
-  browser = await chromium.launch({headless: true});
+  // Playwright's own signal handlers would kill Chromium and exit before `teardown` stops the servers.
+  browser = await chromium.launch({headless: true, handleSIGINT: false, handleSIGTERM: false});
   const context = await browser.newContext({viewport: {width: 1400, height: 900}});
   // `vinext start` has no dev proxy: send the page's API calls to this run's API server.
   await context.route(url => url.pathname.startsWith('/latex-api/'), async route => {
     const url = new URL(route.request().url());
     url.host = `127.0.0.1:${apiPort}`;
-    await route.fulfill({response: await route.fetch({url: url.toString()})});
+    // A request still in flight at teardown fails here; it must not crash the run before the cleanup finishes.
+    try { await route.fulfill({response: await route.fetch({url: url.toString()})}); }
+    catch { await route.abort().catch(() => { /* torn down */ }); }
   });
   const errors = [];
   context.on('weberror', error => errors.push(error.error().message));
@@ -133,6 +162,13 @@ try {
     assert.equal(await deck.locator('main.deck-studio[inert]').count(), 1);
     assert.equal(await slides.locator('.present-hint').textContent(), 'Press F for full screen');
     return `slide pane ${pane}; slides window ${slides.url().replace(front, '')} shows data-page=${await slidePage()}; notes view ${await count()}`;
+  });
+
+  await check('Any key in the slides window, even an unmapped one, removes the full-screen hint', async () => {
+    await slides.keyboard.press('x');
+    assert.equal(await slides.locator('.present-hint').count(), 0);
+    await slideAt(2);
+    return 'x: hint gone, still on page 2';
   });
 
   await check('ArrowRight in the notes page moves the slides page, and the reverse', async () => {
@@ -184,14 +220,18 @@ try {
     return 'page 2 (An aligned derivation): "What to say on this slide."; pages 1, 3-10: "No notes for this slide"; no unmatched warning';
   });
 
-  await check('Reloading the slides page returns it to the current page; reloading the deck page leaves the slides page working', async () => {
+  await check('Reloading the slides page returns it to the current page without the hint; reloading the deck page asks first, then leaves the slides page working', async () => {
     await deck.keyboard.press('ArrowLeft');
     await slideAt(9);
     await slides.reload();
     await slideAt(9);
     await countIs('5 / 5');
+    assert.equal(await slides.locator('.present-hint').count(), 0, 'the hint stays dismissed after a reload');
     await deck.waitForFunction(() => !document.querySelector('.present-notes .present-warning'));
+    let prompt = '';
+    deck.once('dialog', dialog => { prompt = dialog.type(); void dialog.accept(); });
     await deck.reload();
+    assert.equal(prompt, 'beforeunload', 'reloading the deck tab during a talk asks first');
     await presentButton.waitFor();
     assert.equal(await notes.count(), 0, 'the deck page shows the deck screen again');
     await slides.keyboard.press('ArrowLeft');
@@ -205,17 +245,16 @@ try {
     assert.equal(context.pages().length, 2, 'no third window');
     await deck.keyboard.press('ArrowRight');
     await slideAt(2);
-    return `after slides reload: data-page=9, notes 5 / 5, no warning; after deck reload: slides ArrowLeft -> 8; Present again reused the window at page 1 (${pane}) and ArrowRight -> 2`;
+    return `after slides reload: data-page=9, notes 5 / 5, no hint, no warning; deck reload prompted (${prompt}); after deck reload: slides ArrowLeft -> 8; Present again reused the window at page 1 (${pane}) and ArrowRight -> 2`;
   });
 
-  await check('F in the slides window toggles full screen and removes the hint', async () => {
+  await check('F in the slides window toggles full screen', async () => {
     await slides.keyboard.press('f');
     await slides.waitForFunction(() => !!document.fullscreenElement, null, {timeout: 5000});
-    assert.equal(await slides.locator('.present-hint').count(), 0);
     await slides.keyboard.press('f');
     await slides.waitForFunction(() => !document.fullscreenElement, null, {timeout: 5000});
     await slideAt(2);
-    return 'f: document.fullscreenElement set, hint gone; f again: full screen left, still on page 2';
+    return 'f: document.fullscreenElement set; f again: full screen left, still on page 2';
   });
 
   await check('`End` returns to the deck screen with the editor\'s text unchanged', async () => {
@@ -243,19 +282,29 @@ try {
     return `warning "${warning.replace('Reopen slides', '')}" with a "Reopen slides" button; End closed it`;
   });
 
+  await check('Notes typed just before Present, inside the autosave delay, show in the notes view', async () => {
+    await deck.locator('select[aria-label="Choose deck source file"]').selectOption('notes.md');
+    await deck.waitForFunction(() => document.querySelector('.cm-content')?.textContent.includes('What to say on this slide.'));
+    await deck.locator('.cm-content').click();
+    await deck.keyboard.press('ControlOrMeta+End');
+    await deck.keyboard.type(' Typed just before Present.');
+    const before = await deck.locator('.save-state').textContent();
+    await presentButton.click();
+    await notes.waitFor();
+    await deck.waitForFunction(() => document.querySelector('.present-notes .present-body')?.textContent.includes('Typed just before Present.'),
+      null, {timeout: 5000});
+    const shown = await body();
+    await notes.locator('.present-bar-bottom').getByRole('button', {name: 'End', exact: true}).click();
+    await notes.waitFor({state: 'detached'});
+    assert.equal(before, 'Unsaved changes', 'the edit was still unsaved when Present was pressed');
+    return `editor "${before}" at the click; notes view shows "${shown}"`;
+  });
+
   await check('No page errors in either window', async () => {
     assert.deepEqual(errors, []);
   });
 } finally {
-  await browser?.close();
-  for (const child of children) {
-    try { process.kill(-child.pid, 'SIGTERM'); } catch { /* already gone */ }
-  }
-  await new Promise(r => setTimeout(r, 1000));
-  for (const child of children) {
-    try { process.kill(-child.pid, 'SIGKILL'); } catch { /* already gone */ }
-  }
-  fs.rmSync(temp, {recursive: true, force: true});
+  await teardown();
 }
 const failed = results.filter(([status]) => status === 'FAIL').length;
 console.log(`${results.length - failed} passed, ${failed} failed. Temporary servers stopped and data deleted.`);
